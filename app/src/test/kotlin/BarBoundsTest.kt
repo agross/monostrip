@@ -1,6 +1,6 @@
 package de.therightstuff.monostrip
 
-object BarBoundsTest {
+class BarBoundsTest {
     private fun view(depth: Int, id: String, bounds: String, visible: String) =
         "  ".repeat(depth) +
             "android.view.View{abc $visible.ED..... ........ $bounds #7f0a0001 app:id/$id alpha=1.0 viewInfo = }\n"
@@ -10,8 +10,8 @@ object BarBoundsTest {
         check(actual == BarBounds.Layout(normal, lock)) { actual }
     }
 
-    @JvmStatic
-    fun main(args: Array<String>) {
+    @org.junit.Test
+    fun parseBarBounds() {
         val base =
             view(1, "status_bar_start_side_container", "0,31-583,135", "V") +
                 view(2, "status_bar_start_side_content", "84,0-232,104", "V")
@@ -43,6 +43,5 @@ object BarBoundsTest {
         check(base + view(1, "other", "0,0-300,100", "V") + clock, null, null)
         check(base.replace("583", "1900") + clock, null, null)
         check("Permission Denial", null, null)
-        println("8 bar bounds checks passed")
     }
 }

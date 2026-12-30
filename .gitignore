@@ -10,3 +10,8 @@ states/
 .DS_Store
 firmware/
 shizuku-feasibility.md
+
+.gradle/
+.kotlin/
+local.properties
+.idea/

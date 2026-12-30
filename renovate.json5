@@ -10,25 +10,6 @@
     ':automergeBranch',
     ':automergeMinor',
   ],
-  customManagers: [
-    {
-      customType: 'regex',
-      managerFilePatterns: ['/^kotlin\\.sh$/'],
-      matchStrings: ['KOTLIN_TAG=(?<currentValue>v[0-9.]+)\\s+KOTLIN_SHA256=(?<currentDigest>[a-f0-9]{64})'],
-      datasourceTemplate: 'github-release-attachments',
-      depNameTemplate: 'JetBrains/kotlin',
-      versioningTemplate: 'semver',
-    },
-    {
-      customType: 'regex',
-      managerFilePatterns: ['/^android\\.sh$/'],
-      matchStrings: [
-        'SHIZUKU_VERSION=(?<currentValue>[0-9.]+)',
-      ],
-      datasourceTemplate: 'maven',
-      depNameTemplate: 'dev.rikka.shizuku:api',
-    },
-  ],
   labels: [
     'dependencies',
   ],

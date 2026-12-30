@@ -1,13 +1,13 @@
 package de.therightstuff.monostrip
 
-object PollingTest {
+class PollingTest {
     private fun check(lines: String, center: Int, expected: Boolean?) {
         val result = Polling.parse(lines.reader().buffered(), center)
         check(result == expected) { result.toString() }
     }
 
-    @JvmStatic
-    fun main(args: Array<String>) {
+    @org.junit.Test
+    fun choosePollingTint() {
         val regions =
             "mLastStatusBarAppearanceRegions=\n" +
                 "AppearanceRegion{LIGHT_STATUS_BARS bounds=[0,0][600,2772]}\n" +
@@ -16,6 +16,5 @@ object PollingTest {
         check(regions, 600, false)
         check(regions, 1272, null)
         check("mLastStatusBarAppearanceRegions=\nother", 0, null)
-        println("4 polling checks passed")
     }
 }

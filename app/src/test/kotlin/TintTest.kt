@@ -1,12 +1,12 @@
 package de.therightstuff.monostrip
 
-object TintTest {
+class TintTest {
     private fun check(line: String, expected: Boolean?) {
         check(BarTint.parse(line) == expected) { line }
     }
 
-    @JvmStatic
-    fun main(args: Array<String>) {
+    @org.junit.Test
+    fun parseTintEvents() {
         val prefix = "onSystemBarAttributesChanged displayId=0 appearance="
         check(prefix + "0 packageName=test", false)
         check(prefix + "8 packageName=test", true)
@@ -17,6 +17,5 @@ object TintTest {
         check(prefix + "2147483648", null)
         check(prefix.replace("displayId=0", "displayId=1") + "8", null)
         check("unrelated appearance=8", null)
-        println("9 event parsing checks passed")
     }
 }

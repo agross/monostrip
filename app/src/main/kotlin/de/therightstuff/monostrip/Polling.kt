@@ -2,6 +2,7 @@ package de.therightstuff.monostrip
 
 import android.app.*
 import android.content.*
+import android.content.pm.PackageManager
 import android.os.*
 import java.io.*
 import java.util.concurrent.*
@@ -86,7 +87,7 @@ class Polling(private val context: Context, private val tint: Consumer<Boolean?>
 
     fun start(x: Int, ms: Int) {
         center = x
-        if (context.checkSelfPermission("android.permission.DUMP") != 0) return pause("Grant DUMP via ADB to poll")
+        if (context.checkSelfPermission("android.permission.DUMP") != PackageManager.PERMISSION_GRANTED) return pause("Grant DUMP via ADB to poll")
         if (!allowed(context)) return pause("Allow notifications to start polling")
         if (running() && ms == intervalMs) return
         try {

@@ -54,9 +54,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
-      - name: Install Android API for Kotlin replay
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35"'
+      - &setup-android
+        name: Install Android SDK packages
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;36.0.0"'
       - name: Check state models
         run: ./docs/tla/check.sh
 
@@ -67,21 +69,24 @@ jobs:
     steps:
       - *checkout
       - *setup-java
-      - name: Install Android SDK packages
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
-      - name: Build, verify signature and run JVM tests
-        env:
-          RELEASE_RUN: ${{ github.run_number }}
+      - *setup-android
+
+      - name: Build debug and theme APKs, run JVM tests and lint
         run: ./test.sh
 
-      - name: Assemble theme checks
-        run: ./tests/theme/check.sh --assemble-only
+      - name: Verify debug and theme signatures
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/theme/app-theme.apk
+
+      - name: Build release APK
+        run: ./gradlew --stacktrace --project-prop "ciRunNumber=$GITHUB_RUN_NUMBER" assembleRelease
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7.0.2
         with:
           name: debug-apk
-          path: MonoStrip.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           overwrite: true
 
@@ -90,7 +95,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: unsigned-apk
-          path: build/aligned.apk
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           overwrite: true
 

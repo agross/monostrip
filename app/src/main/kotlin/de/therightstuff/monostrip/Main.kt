@@ -2,6 +2,7 @@ package de.therightstuff.monostrip
 
 import android.app.*
 import android.content.*
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.*
 import android.graphics.drawable.*
@@ -215,7 +216,7 @@ open class Main : Activity() {
             p.edit().putString("source", key).apply()
             permissions()
             update()
-            if (key == "poll" && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0)
+            if (key == "poll" && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
                 requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 8)
         }
         body.addView(group)

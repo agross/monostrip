@@ -1,12 +1,12 @@
 package de.therightstuff.monostrip
 
-object LockPlacementTest {
+class LockPlacementTest {
     private fun check(expected: Int, actual: Int) {
         check(actual == expected) { actual }
     }
 
-    @JvmStatic
-    fun main(args: Array<String>) {
+    @org.junit.Test
+    fun placeLockIcons() {
         val left = Math.round(LockPlacement.DEFAULT_X_DP * 3.5f)
         val manual = LockPlacement.Row.create(false, false, 18, 49, 63)
         check(354, left)
@@ -28,6 +28,5 @@ object LockPlacementTest {
         check(3, transparent.fit(8, 352, 583))
         check(288, manual.width(4))
         check(288, LockPlacement.Row.create(true, true, 18, 49, 63).width(4))
-        println("18 placement checks passed")
     }
 }

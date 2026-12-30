@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:testOnly="true" android:label="MonoStrip theme test">
+        <activity android:name="de.therightstuff.monostrip.ThemeActivity" android:exported="false"/>
+    </application>
+    <instrumentation android:name="de.therightstuff.monostrip.ThemeChecks"
+        android:targetPackage="de.therightstuff.monostrip.themetest"/>
+</manifest>

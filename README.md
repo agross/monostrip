@@ -37,7 +37,7 @@ adb shell pm grant de.therightstuff.monostrip android.permission.READ_LOGS
 
 Replace `pm grant` with `pm revoke` to remove any of these grants. Reopen MonoStrip after changing permissions. Removing DUMP affects both automatic placement and tint polling. An unrestricted battery setting can help if ColorOS stops background services. It is optional.
 
-The [manifest](AndroidManifest.xml) uses `BIND_NOTIFICATION_LISTENER_SERVICE` and `BIND_ACCESSIBILITY_SERVICE` to restrict who can bind to the services. The Shizuku provider requires callers to hold `INTERACT_ACROSS_USERS_FULL`. These are caller restrictions, with no grants needed by MonoStrip. Package visibility queries let MonoStrip find SystemUI and Shizuku and resolve icons from launchable apps. MonoStrip requests no Internet permission.
+The [manifest](app/AndroidManifest.xml) uses `BIND_NOTIFICATION_LISTENER_SERVICE` and `BIND_ACCESSIBILITY_SERVICE` to restrict who can bind to the services. The Shizuku provider requires callers to hold `INTERACT_ACROSS_USERS_FULL`. These are caller restrictions, with no grants needed by MonoStrip. Package visibility queries let MonoStrip find SystemUI and Shizuku and resolve icons from launchable apps. MonoStrip requests no Internet permission.
 
 ## Automatic left offset
 
@@ -55,7 +55,7 @@ Settings follow Android’s light or dark mode and system accent. The summary sh
 
 An optional accessibility overlay supports the awake lock screen. In MonoStrip, tap **Open accessibility settings** and choose **Downloaded apps → MonoStrip lock screen**. The service is optional. **Disable lock screen overlay** turns it off without changing other accessibility services. When disconnected, the lock screen strip stays hidden.
 
-ColorOS hides the standard application overlay while locked. With the optional service connected, MonoStrip uses its accessibility window token to draw a separate non-touchable, non-focusable row of filtered icons. It removes that window on unlock and uses the ordinary application overlay again. The **Lock screen · manual left** slider sets a separate fallback offset, initially 101 dp to clear the carrier name at the tested screen scale. The unlocked offset and placement presets do not change it. Both modes share vertical position and size. Excess lock-screen icons are omitted to avoid the camera cutout. Adjust the lock-screen offset if the carrier label changes. The [service configuration](res/xml/lock_overlay.xml) requests no accessibility events, gesture control, screen retrieval, screenshot access or key filtering. Notification access and automatic color permissions remain separate.
+ColorOS hides the standard application overlay while locked. With the optional service connected, MonoStrip uses its accessibility window token to draw a separate non-touchable, non-focusable row of filtered icons. It removes that window on unlock and uses the ordinary application overlay again. The **Lock screen · manual left** slider sets a separate fallback offset, initially 101 dp to clear the carrier name at the tested screen scale. The unlocked offset and placement presets do not change it. Both modes share vertical position and size. Excess lock-screen icons are omitted to avoid the camera cutout. Adjust the lock-screen offset if the carrier label changes. The [service configuration](app/src/main/res/xml/lock_overlay.xml) requests no accessibility events, gesture control, screen retrieval, screenshot access or key filtering. Notification access and automatic color permissions remain separate.
 
 For the prepared row, MonoStrip follows Android’s notification and private-content preferences, device policy, and the visibility exposed by each notification’s ranking and channel. It observes changes to the lock screen notification, private content and silent notification settings. The existing silent status bar, DND and app filters still apply. The master display switch must be on. Screen off and always-on display remain excluded.
 
@@ -81,13 +81,16 @@ Select **Polling** to adjust the interval from 200 to 5000 ms in 100 ms steps. T
 
 ## Build
 
-Use JDK 21, Android SDK Platform 35, Build Tools 35.0.0, Bash, curl, shasum, zip and unzip. Set `JAVA_HOME` and `ANDROID_HOME`, then run `./build.sh`. No IDE, Gradle or system Kotlin installation is required.
+Set `JAVA_HOME` and `ANDROID_HOME` to a JDK and Android SDK installation. CI uses JDK 21, Android SDK Platform 35 and Build Tools 36.0.0. The Gradle Wrapper downloads Gradle. The [Android app module](app/build.gradle.kts) uses built-in Kotlin support, targets JVM 17 and resolves Shizuku from Maven Central.
 
-[The shared tool setup](kotlin.sh) downloads the Kotlin 2.0.21 compiler distribution from JetBrains, caches it under `.sdk/` and verifies its SHA-256 before extraction. It supplies both the compiler and the matching standard library for local builds and CI. The build targets JVM 17, compiles generated `R.java` with javac and uses R8 from Build Tools to shrink and optimize the app and its dependencies without obfuscation. [R8 rules](r8.pro) supplement the generated manifest rules and Shizuku consumer rules. The theme test APK uses D8 on the original classes so its instrumentation can access test-only members.
+```sh
+./gradlew assembleDebug testDebugUnitTest lintDebug
+./gradlew installDebug
+```
 
-When updating Kotlin, update the release tag and checksum together and check compatibility with Build Tools 35.0.0.
+The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. Keep an existing `debug.jks` in the repository root to update installations from the old build. New checkouts use the standard Android debug keystore.
 
-The script downloads Shizuku API 13.1.5 dependencies from Maven Central, makes a local debug key on first use and verifies the signed MonoStrip.apk. Keep debug.jks to update the same installation. Install with `adb install -r MonoStrip.apk`.
+Run `./gradlew assembleRelease` to build `app/build/outputs/apk/release/app-release-unsigned.apk`. R8 shrinks code and resources. The [R8 rules](app/r8.pro) preserve names and the Shizuku service constructor. CI passes `--project-prop ciRunNumber=RUN` for release versioning and signs the APK in a separate job.
 
 ## Device checks
 
@@ -107,8 +110,8 @@ The Oplus window service has a multicast system bar appearance listener. [The re
 
 The GitHub repository is named monostrip. The Android app is MonoStrip, package `de.therightstuff.monostrip`.
 
-- Run `./test.sh` to build the APK and execute each `tests/*Test.kt` JVM entry point. The standalone [diagnostic probe](tests/Probe.java) is not part of this build.
-- After building, run `./tests/theme/check.sh` with one unlocked Android 13+ device or emulator connected. It installs and removes a separate test app to check light and dark modes without changing device preferences. Use `./tests/theme/check.sh --assemble-only` to build and verify the test APK without running instrumentation.
+- Run `./test.sh` to build the debug and theme APKs, run the [JUnit tests](app/src/test/kotlin/) and check Android lint. The standalone [diagnostic probe](tests/Probe.java) is not part of this build.
+- Run `./tests/theme/check.sh` with one unlocked Android 13+ device or emulator connected. It installs and removes a separate test app to check light and dark modes without changing device preferences. Use `./tests/theme/check.sh --assemble-only` to build the test APK without running instrumentation.
 - Use the Node version in `.node-version`, then run `npm ci` and `npm run validate:openspec` to check the [behavior specifications](openspec/specs/).
 - Run `./docs/tla/check.sh` for [TLA+ model checking and Kotlin replay](docs/tla/README.md).
 

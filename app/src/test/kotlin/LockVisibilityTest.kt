@@ -2,18 +2,18 @@ package de.therightstuff.monostrip
 
 import de.therightstuff.monostrip.LockVisibility.Result.*
 
-object LockVisibilityTest {
-    private const val NONE = -1000
-    private const val SECRET = -1
-    private const val PRIVATE = 0
-    private const val PUBLIC = 1
+class LockVisibilityTest {
+    private val NONE = -1000
+    private val SECRET = -1
+    private val PRIVATE = 0
+    private val PUBLIC = 1
 
     private fun check(expected: LockVisibility.Result, result: LockVisibility.Result) {
         check(expected == result) { "Expected $expected got $result" }
     }
 
-    @JvmStatic
-    fun main(args: Array<String>) {
+    @org.junit.Test
+    fun evaluateVisibility() {
         val allow = LockVisibility(true, true, true)
         val redact = LockVisibility(true, false, false)
         val disabled = LockVisibility(false, true, true)
@@ -29,6 +29,5 @@ object LockVisibilityTest {
         check(REDACT, allow.evaluate(PUBLIC, PRIVATE, NONE, 3))
         check(REDACT, allow.evaluate(PUBLIC, NONE, PRIVATE, 3))
         check(HIDE, allow.evaluate(SECRET, PUBLIC, PUBLIC, 3))
-        println("12 lock screen checks passed")
     }
 }
