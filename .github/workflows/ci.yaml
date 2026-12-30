@@ -99,11 +99,27 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+  overlay:
+    name: Android 15 overlay tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *setup-java
+      - *setup-android
+      - name: Enable hardware acceleration
+        run: sudo chown "$(id --user)" /dev/kvm
+      - name: Install emulator and Android 15 image
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "system-images;android-35;default;x86_64"'
+      - name: Run overlay tests
+        run: ./tests/overlay/check.py x86_64
+
   publish:
     needs:
       - openspec
       - tla
       - android
+      - overlay
     if: >-
       github.event_name == 'push' &&
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch)

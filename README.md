@@ -120,9 +120,26 @@ The GitHub repository is named monostrip. The Android app is MonoStrip, package 
 
 - Run `./test.sh` to build the debug and theme APKs, run the [JUnit tests](app/src/test/kotlin/) and check Android lint. The standalone [diagnostic probe](tests/Probe.java) is not part of this build.
 - Run `./tests/theme/check.sh` with one unlocked Android 15+ device or emulator connected. It installs and removes a separate test app to check light and dark modes without changing device preferences. Use `./tests/theme/check.sh --assemble-only` to build the test APK without running instrumentation.
+- Run the [overlay tests](#overlay-tests) on a disposable Android 15 emulator.
 - Use the Node version in `.node-version`, then run `npm ci` and `npm run validate:openspec` to check the [behavior specifications](openspec/specs/).
 - Run `./docs/tla/check.sh` for [TLA+ model checking and Kotlin replay](docs/tla/README.md).
 
 [CI](.github/workflows/ci.yaml) checks main, Renovate branches and pull requests. A successful main push triggers the [signing workflow](.github/workflows/publish.yaml). It uses the Actions secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Release versions follow 0.RUN.0 with version code 1000 + RUN.
 
 Install a [signed release](https://github.com/agross/monostrip/releases) for a stable update path. Debug builds use different keys. Android requires uninstalling a differently signed build first, which removes its settings and grants. The release certificate SHA-256 is `78cbf017ab211b992050be2132da2f322459d7520fa0328782247cc5dd084ad3`.
+
+
+## Overlay tests
+
+Use Python 3.9+, hardware virtualization, and the JDK and SDK described above. Install the Android SDK command-line tools under `$ANDROID_HOME/cmdline-tools/latest`. On Apple Silicon run the following commands. For Intel or AMD hosts, replace both occurrences of `arm64-v8a` with `x86_64`.
+
+```sh
+"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "system-images;android-35;default;arm64-v8a"
+./tests/overlay/check.py arm64-v8a
+```
+
+Each run creates a fresh Android 15 AOSP virtual device, verifies its name and pins the ADB transport. The runner removes the temporary device on exit, including failure and interruption. It never needs a PIN or an existing installation. The test APKs use separate package IDs ending in `.overlay` and `.publisher`. The runner grants overlay, notification and diagnostic access only inside that emulator.
+
+Instrumentation checks the attached windows and draws their icon views into memory to verify shape and tint. It tests posting, updates, grouping, ambient suppression, fallback, final removal, manual position, touch delivery to another app, and disabling and restoring the row. The keyguard tests cover screen off, redaction, secret omission, insufficient space, service disconnection and restoration after swipe unlock. The polling tests use the DUMP grant to check the ongoing notification and its stop action. OnePlus icon recovery on real firmware, automatic tint from vendor logs or Shizuku, and biometric unlock still need manual checks.
+
+If boot fails, check hardware acceleration and select a free emulator port with `--port 5582`. For a missing SDK component, check `ANDROID_HOME` and the selected ABI. A failed scenario or missing instrumentation result exits nonzero. Repeat the same command for a clean run. Keep device captures, notification data and system diagnostics out of logs and bug reports.
