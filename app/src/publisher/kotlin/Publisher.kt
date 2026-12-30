@@ -7,6 +7,16 @@ import android.graphics.drawable.Icon
 import android.view.MotionEvent
 
 class TouchActivity : Activity() {
+    private var ready = false
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && !ready) {
+            ready = true
+            publish(this, "post")
+        }
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.action == MotionEvent.ACTION_UP) publish(this, "update")
         return true

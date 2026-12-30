@@ -52,9 +52,17 @@ def suite(sdk, image, port, home):
         run(*adb, "shell", "appops", "set", APP, "SYSTEM_ALERT_WINDOW", "allow")
         run(*adb, "shell", "pm", "grant", APP, "android.permission.DUMP")
         result = run(*adb, "shell", "am", "instrument", "-w", f"{APP}/{BASE}.OverlayChecks", timeout=180)
+        passed = 0
         for line in result.splitlines():
             if line.startswith("INSTRUMENTATION_STATUS: scenario="):
-                print(line.split("=", 1)[1])
+                outcome = line.split("=", 1)[1]
+                print(outcome)
+                if outcome.startswith("PASS "):
+                    passed += 1
+                elif not outcome.startswith("SKIP "):
+                    raise SystemExit("Overlay scenario failed")
+        if not passed:
+            raise SystemExit("No overlay scenarios passed")
         if "INSTRUMENTATION_RESULT: overlay=passed" not in result.splitlines() or \
                 "INSTRUMENTATION_CODE: -1" not in result.splitlines():
             raise SystemExit("Overlay instrumentation failed")
@@ -75,7 +83,7 @@ def interrupted(*_):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("abi", choices=["arm64-v8a", "x86_64"])
-    parser.add_argument("--port", type=int, default=5580, choices=range(5554, 5683, 2), metavar="EVEN_PORT")
+    parser.add_argument("--port", type=int, default=5580, choices=range(5554, 5585, 2), metavar="EVEN_PORT")
     args = parser.parse_args()
     if not os.environ.get("ANDROID_HOME"):
         parser.error("Set ANDROID_HOME")

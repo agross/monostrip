@@ -115,7 +115,6 @@ class OverlayChecks : Instrumentation() {
     private fun placement() {
         test("manual position and touch through overlay") {
             shell("am start -W -n $base.publisher/$base.TouchActivity")
-            publish("post")
             var tap = Point()
             await {
                 if (!icon()) return@await false
@@ -125,6 +124,7 @@ class OverlayChecks : Instrumentation() {
                 tap = Point(position[0] + row.width / 2, position[1] + row.height / 2)
                 position.contentEquals(intArrayOf(dp(36), dp(120)))
             }
+            scenario = "touch delivered to publisher"
             shell("input tap ${tap.x} ${tap.y}")
             await { icon(vertical = true) }
         }
@@ -216,6 +216,10 @@ class OverlayChecks : Instrumentation() {
         try {
             prefs.edit().putBoolean("autoOffset", false).putBoolean("auto", false)
                 .putBoolean("pill", false).putInt("x", 36).putInt("y", 120).apply()
+            shell("settings put system screen_off_timeout 600000")
+            shell("settings put global window_animation_scale 0")
+            shell("settings put global transition_animation_scale 0")
+            shell("settings put global animator_duration_scale 0")
             shell("wm dismiss-keyguard")
             shell("cmd notification allow_listener $base.overlay/$base.Strip")
             await { Strip.active != null && !targetContext.getSystemService(KeyguardManager::class.java)!!.isKeyguardLocked }
