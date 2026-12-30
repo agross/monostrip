@@ -64,7 +64,9 @@ public class Main extends Activity {
         stats=text("",14,foreground);
         stats.setPadding(0,0,dp(8),dp(4));
         ImageView badge=new ImageView(this);
-        badge.setImageResource(R.drawable.strip_badge);
+        badge.setBackgroundResource(R.drawable.strip_badge);
+        badge.setImageResource(R.drawable.mono_m);
+        badge.setImageTintList(ColorStateList.valueOf(onPrimary));
         panel.addView(badge,dp(64),dp(64));
     }
     TextView text(String s,int size,int color) {

@@ -25,3 +25,11 @@ The settings screen SHALL show the displayed icon count and group controls by st
 - **WHEN** the user taps the status bar test button
 - **THEN** only the status bar switches to the opposite appearance
 - **AND** tapping again restores the theme appearance without editing preferences
+
+### Requirement: Use the Mono M across launcher and settings
+MonoStrip SHALL use a violet M with a separate notification dot on lavender for its adaptive launcher icon. The themed launcher layer and settings badge SHALL share the same silhouette.
+
+#### Scenario: The launcher applies a mask or themed colors
+- **WHEN** Android applies a circular or rounded-square mask or enables monochrome icons
+- **THEN** the complete M and dot remain inside the adaptive icon safe zone
+- **AND** the launcher can recolor the silhouette independently of the background

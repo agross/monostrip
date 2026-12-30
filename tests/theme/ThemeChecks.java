@@ -3,7 +3,11 @@ package de.therightstuff.monostrip;
 import android.app.*;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.drawable.AdaptiveIconDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
@@ -30,7 +34,26 @@ public final class ThemeChecks extends Instrumentation {
             for (int i=0;i<group.getChildCount();i++) checkLayout(group.getChildAt(i));
     }
 
+    static void checkIcon(ThemeActivity a) {
+        AdaptiveIconDrawable icon=(AdaptiveIconDrawable)a.getDrawable(R.drawable.mark);
+        require(icon.getMonochrome()!=null,"Missing themed launcher icon");
+        // Draw both 108 dp layers at 3x and check the circular 66 dp safe zone.
+        Bitmap image=Bitmap.createBitmap(324,324,Bitmap.Config.ARGB_8888);
+        for (Drawable layer : new Drawable[]{icon.getForeground(),icon.getMonochrome()}) {
+            image.eraseColor(Color.TRANSPARENT);
+            layer.setBounds(0,0,324,324);
+            layer.draw(new Canvas(image));
+            require(Color.alpha(image.getPixel(212,114))>240,"Notification dot missing");
+            require(Color.alpha(image.getPixel(118,193))>240,"M missing");
+            for (int y=0;y<324;y++) for (int x=0;x<324;x++) {
+                if (Color.alpha(image.getPixel(x,y))>0)
+                    require(Math.hypot(x-161.5,y-161.5)<99,"Icon outside safe zone");
+            }
+        }
+    }
+
     static void verify(ThemeActivity a,boolean dark) {
+        checkIcon(a);
         require((Color.luminance(a.surface)<0.5)==dark,"Surface mode");
         if (Build.VERSION.SDK_INT>=34) {
             require(a.primary==a.getColor(dark ? android.R.color.system_primary_dark :

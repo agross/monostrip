@@ -1,0 +1,4 @@
+<!-- Map the 72 dp visible artwork onto Android's 108 dp adaptive layer. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="16.6667%"
+    android:drawable="@drawable/mono_m"/>
