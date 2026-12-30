@@ -54,7 +54,7 @@ kotlin {
 }
 
 dependencies {
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.1")
     implementation("com.google.code.gson:gson:2.11.0")
     implementation("dev.rikka.shizuku:api:13.1.5")
     debugImplementation("dev.rikka.shizuku:provider:13.1.5")
