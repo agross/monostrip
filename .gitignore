@@ -1,0 +1,12 @@
+.sdk/
+build/
+*.jks
+*.apk
+*.idsig
+*.keystore
+*.p12
+node_modules/
+states/
+.DS_Store
+firmware/
+shizuku-feasibility.md

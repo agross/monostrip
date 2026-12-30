@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - renovate/**
+  pull_request:
+  workflow_dispatch:
+
+# Cancel previous runs when a new commit is pushed.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  openspec:
+    name: OpenSpec
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Install OpenSpec
+        run: npm ci
+
+      - name: Validate OpenSpec
+        run: npm run validate:openspec
+
+  tla:
+    name: TLA+ verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - &checkout
+        name: Check out code
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - &setup-java
+        name: Set up Java
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android API for Java replay
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35"'
+      - name: Check state models
+        run: ./docs/tla/check.sh
+
+  android:
+    name: Android build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *setup-java
+      - name: Install Android SDK packages
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
+      - name: Build, verify signature and run JVM tests
+        env:
+          RELEASE_RUN: ${{ github.run_number }}
+        run: ./test.sh
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: debug-apk
+          path: MonoStrip.apk
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Stage unsigned APK for signing
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: unsigned-apk
+          path: build/aligned.apk
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs:
+      - openspec
+      - tla
+      - android
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      vars.PUBLISH_RELEASES == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish.yaml
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}

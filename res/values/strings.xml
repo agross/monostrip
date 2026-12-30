@@ -1,0 +1,3 @@
+<resources>
+    <string name="lock_description">Displays a non-interactive row of notification icons on the lock screen using MonoStrip’s notification filters. Does not read screen content, subscribe to accessibility events, take screenshots or control gestures.</string>
+</resources>

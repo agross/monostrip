@@ -1,0 +1,39 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}"
+export PATH="$JAVA_HOME/bin:$PATH"
+sdk="${ANDROID_HOME:-$PWD/.sdk}"
+bt="$sdk/build-tools/35.0.0"
+if [[ ! -d "$bt" ]]; then bt="$sdk/build-tools/android-15"; fi
+jarpath="$sdk/platforms/android-35/android.jar"
+# renovate: datasource=maven depName=dev.rikka.shizuku:api
+SHIZUKU_VERSION=13.1.5
+libs=".sdk/shizuku/$SHIZUKU_VERSION"
+mkdir -p build/classes build/dex "$libs"
+for name in aidl shared api provider; do
+  lib="$libs/$name"
+  if [[ ! -s "$lib.jar" ]]; then
+    curl -fsSL "https://repo.maven.apache.org/maven2/dev/rikka/shizuku/$name/${SHIZUKU_VERSION}/$name-${SHIZUKU_VERSION}.aar" -o "$lib.aar"
+    unzip -p "$lib.aar" classes.jar > "$lib.jar"
+  fi
+done
+rm -f build/dex/classes*.dex build/base.apk
+find build/classes -name '*.class' -delete
+"$bt/aapt2" compile --dir res -o build/res.zip
+manifest=AndroidManifest.xml
+if [[ -n "${RELEASE_RUN:-}" ]]; then
+  [[ "$RELEASE_RUN" =~ ^[1-9][0-9]*$ ]] || exit 1
+  manifest=build/AndroidManifest.xml
+  sed -E "s/android:versionCode=\"[0-9]+\"/android:versionCode=\"$((1000 + RELEASE_RUN))\"/; s/android:versionName=\"[^\"]+\"/android:versionName=\"0.$RELEASE_RUN.0\"/" AndroidManifest.xml > "$manifest"
+fi
+"$bt/aapt2" link -I "$jarpath" --manifest "$manifest" -o build/base.apk build/res.zip
+javac --release 17 -classpath "$jarpath:$libs/*" -d build/classes src/de/therightstuff/monostrip/*.java
+"$bt/d8" --min-api 33 --lib "$jarpath" --output build/dex "$libs"/*.jar build/classes/de/therightstuff/monostrip/*.class
+(cd build/dex && zip -q ../base.apk classes.dex)
+"$bt/zipalign" -f -p 4 build/base.apk build/aligned.apk
+if [[ ! -f debug.jks ]]; then
+ keytool -genkeypair -keystore debug.jks -alias debug -keyalg RSA -validity 3650 -storepass android -keypass android -dname "CN=MonoStrip Debug"
+fi
+"$bt/apksigner" sign --ks debug.jks --ks-pass pass:android --out MonoStrip.apk build/aligned.apk
+"$bt/apksigner" verify MonoStrip.apk
