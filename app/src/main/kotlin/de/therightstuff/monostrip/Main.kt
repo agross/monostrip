@@ -505,7 +505,7 @@ open class Main : Activity() {
         }
         body = page
         text(
-            "Portrait only. Lock screen icons follow notification privacy settings. No notification history. Only the updater contacts GitHub.",
+            "Supports portrait and both landscape directions. Lock screen icons follow notification privacy settings. No notification history. Only the updater contacts GitHub.",
             14,
             muted,
         )

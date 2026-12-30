@@ -26,6 +26,17 @@ Log and Shizuku readers SHALL filter SystemUI display-zero appearance events, us
 ### Requirement: Bound and disclose polling
 Polling SHALL require DUMP and enabled notifications, use the region at the strip center, and run only for a visible unlocked row. The saved interval SHALL default to 800 ms and be adjustable from 200 to 5000 ms in 100 ms steps. An ongoing silent notice SHALL show the interval and a stop action.
 
+Rotation SHALL preserve the selected mode and source. Landscape alone SHALL NOT pause polling.
+
+#### Scenario: Tint after rotation
+- **WHEN** a visible unlocked row moves while polling is eligible
+- **THEN** sample at the new horizontal center and ignore results for the old position
+- **AND** pause polling when locked, asleep or without eligible icons
+
+#### Scenario: Rotate with other tint modes
+- **WHEN** a manual color or event reader is selected
+- **THEN** retain that color or reader without starting polling
+
 #### Scenario: Change interval during polling
 - **WHEN** the user selects 1200 ms
 - **THEN** both timer and notice update to 1200 ms

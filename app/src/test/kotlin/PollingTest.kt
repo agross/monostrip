@@ -7,6 +7,19 @@ class PollingTest {
     }
 
     @org.junit.Test
+    fun ignoreSampleEvenAfterReturningToTheOriginalCenter() {
+        val samples = Polling.Samples()
+        samples.move(300)
+        val pending = samples.generation
+        samples.move(300)
+        check(samples.generation == pending)
+        samples.move(640)
+        check(samples.center == 640 && samples.generation != pending)
+        samples.move(300)
+        check(samples.generation != pending)
+    }
+
+    @org.junit.Test
     fun choosePollingTint() {
         val regions =
             "mLastStatusBarAppearanceRegions=\n" +

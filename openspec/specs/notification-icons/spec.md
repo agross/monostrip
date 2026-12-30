@@ -46,14 +46,32 @@ MonoStrip SHALL extract a contrasting foreground from static, mostly opaque tile
 - **THEN** the strip tints the original alpha mask
 
 ### Requirement: Keep the overlay local and passive
-The strip SHALL be non-interactive, require notification and overlay access, and disappear when disabled, empty, non-interactive or in landscape. It SHALL leave native icon settings to the user and SHALL NOT log, persist or transmit notification data.
+MonoStrip SHALL show at most one non-interactive row in portrait and either landscape direction for both Inside status bar and Below status bar. It SHALL require notification and overlay access and disappear when disabled, empty or the display is non-interactive. It SHALL leave native icon settings to the user and SHALL NOT log, persist or transmit notification data.
+
+#### Scenario: Start or rotate in landscape
+- **WHEN** the listener connects or the display rotates with eligible icons, room and access
+- **THEN** the row appears without opening settings or waiting for a notification change
+- **AND** returning to portrait restores placement without changing saved preferences or requesting grants
+
+#### Scenario: Strip unavailable
+- **WHEN** access is missing, the strip is disabled, the display is asleep or no eligible icons remain
+- **THEN** the row stays hidden across rotations
 
 #### Scenario: Native icons are disabled in ColorOS
 - **WHEN** the user chooses Do not show and an eligible notification remains
 - **THEN** the overlay can still render it without modifying or reposting the notification
 
 ### Requirement: Position the strip from SystemUI bounds
-For automatic inside-bar placement with DUMP and PACKAGE_USAGE_STATS, MonoStrip SHALL use the rightmost visible clock or operator edge in the appropriate SystemUI start container, add the configured 0–24 dp gap (default 0 dp), and fit only whole icons before the camera. It SHALL retain only numeric layout data in memory and refresh on layout-related events or explicit requests without an app polling timer.
+For automatic inside-bar placement with DUMP and PACKAGE_USAGE_STATS, MonoStrip SHALL add the configured 0–24 dp gap (default 0 dp) to the rightmost visible clock or operator edge in the SystemUI start container. It SHALL cache only numeric geometry in memory and refresh on events or explicit requests without layout polling. The padded row SHALL fit the display and avoid side navigation bars and cutouts intersecting its height in both modes.
+
+#### Scenario: Flip between landscape directions
+- **WHEN** rotation changes even without a dimension change
+- **THEN** discard both cached edges, ignore previous measurements and recompute safe bounds
+
+#### Scenario: Limited space on either side
+- **WHEN** the requested row would cross a safe boundary or measured end limit
+- **THEN** render as many whole icons as fit, including exact fits, without backing over a measured label
+- **AND** hide the row until space returns if no whole icon fits
 
 #### Scenario: Keyguard replaces the clock with a longer carrier
 - **WHEN** the display locks and the carrier ends farther right than the normal clock
@@ -65,7 +83,7 @@ For automatic inside-bar placement with DUMP and PACKAGE_USAGE_STATS, MonoStrip 
 
 #### Scenario: Manual fallback
 - **WHEN** the strip is below the status bar, automatic positioning is off, a grant is missing or measurement fails
-- **THEN** the corresponding manual offset remains usable without changing the saved values
+- **THEN** use the saved manual dp offsets for the current lock state, adjusting only the rendered position for safe bounds
 
 #### Scenario: Repeated notification updates
 - **WHEN** notifications arrive while the layout stays unchanged

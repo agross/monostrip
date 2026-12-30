@@ -8,6 +8,34 @@ import java.util.regex.*
 object BarBounds {
     data class Edge(val right: Int, val limit: Int)
     data class Layout(val unlocked: Edge?, val locked: Edge?)
+    class Cache {
+        var generation = 0
+            private set
+        var layout: Layout? = null
+            private set
+        private var width = 0
+        private var rotation = -1
+
+        fun update(pixels: Int, rotation: Int): Boolean {
+            if (width == pixels && this.rotation == rotation) return false
+            this.rotation = rotation
+            width = pixels
+            invalidate(true)
+            return true
+        }
+
+        fun invalidate(clear: Boolean) {
+            generation++
+            if (clear) layout = null
+        }
+
+        fun accept(token: Int, result: Layout?, includeLock: Boolean): Boolean {
+            if (token != generation) return false
+            layout = if (includeLock || layout == null) result else layout?.copy(unlocked = result?.unlocked)
+            return true
+        }
+    }
+
     private data class Parent(val indent: Int, val x: Int, val visible: Boolean)
     private val VIEW = Pattern.compile(
         "^( +)[\\w.$]+\\{\\w+ ([VIG])\\S* \\S+ (\\d+),-?\\d+-(\\d+),-?\\d+ ")
@@ -49,7 +77,7 @@ object BarBounds {
             parents.push(Parent(indent, parent.x + x, visible))
             if (!lock && name == "status_bar_start_side_content") {
                 start = parent.x + x
-                right = start
+                right = maxOf(right, start)
             }
             val label = if (lock) name == "keyguard_carrier_text" || name == "keyguard_status_bar_clock"
                         else name == "clock" || name == "operator_name"
@@ -58,7 +86,7 @@ object BarBounds {
             if (right > limit || start >= limit) continue
             // A hidden clock frees its slot. Missing hierarchy data is unknown, not hidden.
             if (lock) locked = Edge(right, limit)
-            else if (name == "clock") unlocked = Edge(right, limit)
+            else unlocked = Edge(right, limit)
         }
         return Layout(unlocked, locked)
     }
