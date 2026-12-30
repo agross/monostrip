@@ -81,7 +81,11 @@ Select **Polling** to adjust the interval from 200 to 5000 ms in 100 ms steps. T
 
 ## Build
 
-Use JDK 21, Android SDK Platform 35, Build Tools 35.0.0 and zip. Set JAVA_HOME and ANDROID_HOME, then run `./build.sh`. The script downloads Shizuku API 13.1.5 dependencies from Maven Central, makes a local debug key on first use and verifies the signed MonoStrip.apk. Keep debug.jks to update the same installation. Install with `adb install -r MonoStrip.apk`.
+Use JDK 21, Android SDK Platform 35, Build Tools 35.0.0, Bash, curl, shasum, zip and unzip. Set `JAVA_HOME` and `ANDROID_HOME`, then run `./build.sh`. No IDE, Gradle or system Kotlin installation is required.
+
+[The shared tool setup](kotlin.sh) downloads the Kotlin 2.0.21 compiler distribution from JetBrains, caches it under `.sdk/` and verifies its SHA-256 before extraction. It supplies both the compiler and the matching standard library for local builds and CI. The build targets JVM 17, compiles generated `R.java` with javac and packages the standard library with D8. When updating Kotlin, update the release tag and checksum together and check compatibility with Build Tools 35.0.0.
+
+The script downloads Shizuku API 13.1.5 dependencies from Maven Central, makes a local debug key on first use and verifies the signed MonoStrip.apk. Keep debug.jks to update the same installation. Install with `adb install -r MonoStrip.apk`.
 
 ## Device checks
 
@@ -101,10 +105,10 @@ The Oplus window service has a multicast system bar appearance listener. [The re
 
 The GitHub repository is named monostrip. The Android app is MonoStrip, package `de.therightstuff.monostrip`.
 
-- Run `./test.sh` to build the APK and execute the JVM tests.
-- After building, run `./tests/theme/check.sh` with one unlocked Android 13+ device or emulator connected. It installs and removes a separate test app to check light and dark modes without changing device preferences.
+- Run `./test.sh` to build the APK and execute each `tests/*Test.kt` JVM entry point. The standalone [diagnostic probe](tests/Probe.java) is not part of this build.
+- After building, run `./tests/theme/check.sh` with one unlocked Android 13+ device or emulator connected. It installs and removes a separate test app to check light and dark modes without changing device preferences. Use `./tests/theme/check.sh --assemble-only` to build and verify the test APK without running instrumentation.
 - Use the Node version in `.node-version`, then run `npm ci` and `npm run validate:openspec` to check the [behavior specifications](openspec/specs/).
-- Run `./docs/tla/check.sh` for [TLA+ model checking and Java replay](docs/tla/README.md).
+- Run `./docs/tla/check.sh` for [TLA+ model checking and Kotlin replay](docs/tla/README.md).
 
 [CI](.github/workflows/ci.yaml) checks main, Renovate branches and pull requests. A successful main push triggers the [signing workflow](.github/workflows/publish.yaml). It uses the Actions secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Release versions follow 0.RUN.0 with version code 1000 + RUN.
 
