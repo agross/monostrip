@@ -70,7 +70,7 @@ jobs:
           name: ${{ env.RELEASE_VERSION }}
           commit: ${{ github.sha }}
           body: ${{ steps.changelog.outputs.changelog }}
-          artifacts: monosnap-${{ env.RELEASE_VERSION }}.apk,monosnap-${{ env.RELEASE_VERSION }}.apk.sha256
+          artifacts: monostrip-${{ env.RELEASE_VERSION }}.apk,monostrip-${{ env.RELEASE_VERSION }}.apk.sha256
           artifactErrorsFailBuild: true
           immutableCreate: true
           skipIfReleaseExists: true

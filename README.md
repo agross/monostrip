@@ -66,7 +66,7 @@ The Oplus window service has a multicast system bar appearance listener. [The re
 
 ## Development and releases
 
-The GitHub repository is named monosnap. The Android app is MonoStrip, package `de.therightstuff.monostrip`.
+The GitHub repository is named monostrip. The Android app is MonoStrip, package `de.therightstuff.monostrip`.
 
 - Run `./test.sh` to build the APK and execute the JVM tests.
 - Use the Node version in `.node-version`, then run `npm ci` and `npm run validate:openspec` to check the [behavior specifications](openspec/specs/).
@@ -74,4 +74,4 @@ The GitHub repository is named monosnap. The Android app is MonoStrip, package `
 
 [CI](.github/workflows/ci.yaml) checks main, Renovate branches and pull requests. A successful main push triggers the [signing workflow](.github/workflows/publish.yaml). It uses the Actions secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Release versions follow 0.RUN.0 with version code 1000 + RUN.
 
-Install a [signed release](https://github.com/agross/monosnap/releases) for a stable update path. Debug builds use different keys. Android requires uninstalling a differently signed build first, which removes its settings and grants. The release certificate SHA-256 is `78cbf017ab211b992050be2132da2f322459d7520fa0328782247cc5dd084ad3`.
+Install a [signed release](https://github.com/agross/monostrip/releases) for a stable update path. Debug builds use different keys. Android requires uninstalling a differently signed build first, which removes its settings and grants. The release certificate SHA-256 is `78cbf017ab211b992050be2132da2f322459d7520fa0328782247cc5dd084ad3`.

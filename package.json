@@ -1,5 +1,5 @@
 {
-  "name": "monosnap",
+  "name": "monostrip",
   "private": true,
   "scripts": {
     "validate:openspec": "openspec validate --all --strict"

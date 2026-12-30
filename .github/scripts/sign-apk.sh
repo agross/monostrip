@@ -12,7 +12,7 @@ trap 'rm -f "$keystore"' EXIT
 printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
 unset ANDROID_KEYSTORE_BASE64
 
-apk="monosnap-$RELEASE_VERSION.apk"
+apk="monostrip-$RELEASE_VERSION.apk"
 "$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
     --ks-pass env:ANDROID_STORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
     --out "$apk" "$1"
