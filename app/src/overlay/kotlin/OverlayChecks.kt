@@ -5,6 +5,7 @@ import android.content.*
 import android.graphics.*
 import android.os.*
 import android.view.*
+import android.service.notification.NotificationListenerService.*
 import android.view.inspector.WindowInspector
 import android.widget.*
 
@@ -46,6 +47,62 @@ class OverlayChecks : Instrumentation() {
         passed++
     }
 
+    private fun rows() = WindowInspector.getGlobalWindowViews().filterIsInstance<LinearLayout>()
+        .filter { it.isAttachedToWindow && (it.layoutParams as? WindowManager.LayoutParams)?.title in
+            listOf("MonoStrip", "MonoStripLock") }
+
+    private fun icon(vertical: Boolean = false, color: Int = Color.WHITE, locked: Boolean = false): Boolean {
+        val row = rows().singleOrNull() ?: return false
+        val type = if (locked) WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+            else WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        if ((row.layoutParams as WindowManager.LayoutParams).type != type ||
+            !row.isShown || row.isLayoutRequested || row.childCount != 1) return false
+        val view = row.getChildAt(0) as ImageView
+        if (view.width == 0 || view.height == 0) return false
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        val x = view.width / 2
+        val y = view.height / 2
+        val across = bitmap.getPixel(x + y / 2, y)
+        val down = bitmap.getPixel(x, y + y / 2)
+        return if (vertical) down == color && across == 0 else across == color && down == 0
+    }
+
+    private fun fixtures() = Strip.active!!.activeNotifications.filter { it.packageName == "$base.publisher" }
+
+    private fun clear() {
+        publish("clear")
+        await { fixtures().isEmpty() && rows().isEmpty() }
+    }
+
+    private fun notifications() {
+        test("post and update") {
+            publish("post")
+            await { fixtures().size == 1 }
+            await { icon() }
+            publish("update")
+            await { icon(vertical = true) }
+        }
+        test("group summary and child share one icon") {
+            publish("group")
+            publish("child")
+            await { fixtures().size == 2 && Strip.stats.startsWith("2 eligible") && icon() }
+        }
+        test("remove final icon") { clear() }
+        test("ambient notification suppressed") {
+            publish("post")
+            await { icon() }
+            publish("ambient")
+            await { fixtures().size == 1 && Strip.stats.startsWith("0 eligible") && rows().isEmpty() }
+            clear()
+        }
+        test("unloadable original falls back to small icon") {
+            publish("fallback")
+            await { "1 saved  ·  0 recovered" in Strip.stats && icon() }
+            clear()
+        }
+    }
+
     override fun onStart() {
         try {
             prefs.edit().putBoolean("autoOffset", false).putBoolean("auto", false)
@@ -53,10 +110,17 @@ class OverlayChecks : Instrumentation() {
             shell("wm dismiss-keyguard")
             shell("cmd notification allow_listener $base.overlay/$base.Strip")
             await { Strip.active != null && !targetContext.getSystemService(KeyguardManager::class.java)!!.isKeyguardLocked }
-            test("publisher delivery") {
-                publish("post")
-                await { Strip.active?.activeNotifications?.any { it.packageName == "$base.publisher" } == true }
+            // Ignore emulator setup and persistent system icons in this fresh listener.
+            runOnMainSync {
+                val listener = Strip.active!!
+                listener.migrateNotificationFilter(
+                    FLAG_FILTER_TYPE_ALERTING or FLAG_FILTER_TYPE_CONVERSATIONS or
+                        FLAG_FILTER_TYPE_ONGOING or FLAG_FILTER_TYPE_SILENT,
+                    (listener.activeNotifications.map { it.packageName } + "android").distinct()
+                )
+                listener.schedule()
             }
+            notifications()
             check(passed > 0)
             finish(Activity.RESULT_OK, Bundle().apply { putString("overlay", "passed") })
         } catch (failure: Throwable) {
