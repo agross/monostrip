@@ -20,5 +20,6 @@ for cfg in *.cfg; do
   java -Xmx1g -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 2 "${extra[@]}" -metadir "../../build/tla/${cfg%.cfg}" "${cfg%.cfg}"
 done
 cd ../..
-javac --release 17 -cp "$android" -d build/tla docs/tla/Replay.java src/de/therightstuff/monostrip/LockVisibility.java
-java -cp "build/tla:$android" de.therightstuff.monostrip.Replay build/tla/policy.dump
+source ./kotlin.sh
+compile build/tla "$android" docs/tla/Replay.java src/de/therightstuff/monostrip/LockVisibility.java
+java -cp "build/tla:$android:$stdlib" de.therightstuff.monostrip.Replay build/tla/policy.dump

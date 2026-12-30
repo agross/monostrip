@@ -8,14 +8,17 @@ sdk="${ANDROID_HOME:-$PWD/.sdk}"
 bt="$sdk/build-tools/35.0.0"
 if [[ ! -d "$bt" ]]; then bt="$sdk/build-tools/android-15"; fi
 platform="$sdk/platforms/android-35/android.jar"
+source ./kotlin.sh
 out=build/theme
 mkdir -p "$out/classes" "$out/dex"
-javac --release 17 -cp "$platform:build/classes" -d "$out/classes" tests/theme/*.java
+javac --release 17 -cp "$platform:build/classes:$stdlib" -d "$out/classes" tests/theme/*.java
 "$bt/d8" --min-api 33 --lib "$platform" --output "$out/dex" \
     build/dex/classes.dex "$out"/classes/de/therightstuff/monostrip/*.class
 "$bt/aapt2" link -I "$platform" --manifest tests/theme/AndroidManifest.xml -o "$out/check.apk" build/res.zip
 zip -jq "$out/check.apk" "$out/dex/classes.dex"
 "$bt/apksigner" sign --ks debug.jks --ks-pass pass:android "$out/check.apk"
+"$bt/apksigner" verify "$out/check.apk"
+if [[ ${1:-} == --assemble-only ]]; then exit 0; fi
 package=de.therightstuff.monostrip.themetest
 adb install --no-incremental -t "$out/check.apk"
 trap 'adb uninstall "$package"' EXIT

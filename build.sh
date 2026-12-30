@@ -28,8 +28,11 @@ if [[ -n "${RELEASE_RUN:-}" ]]; then
   sed -E "s/android:versionCode=\"[0-9]+\"/android:versionCode=\"$((1000 + RELEASE_RUN))\"/; s/android:versionName=\"[^\"]+\"/android:versionName=\"0.$RELEASE_RUN.0\"/" AndroidManifest.xml > "$manifest"
 fi
 "$bt/aapt2" link --java build/generated -I "$jarpath" --manifest "$manifest" -o build/base.apk build/res.zip
-javac --release 17 -classpath "$jarpath:$libs/*" -d build/classes build/generated/de/therightstuff/monostrip/R.java src/de/therightstuff/monostrip/*.java
-"$bt/d8" --min-api 33 --lib "$jarpath" --output build/dex "$libs"/*.jar build/classes/de/therightstuff/monostrip/*.class
+source ./kotlin.sh
+classpath="$jarpath"
+for lib in "$libs"/*.jar; do classpath+=":$lib"; done
+compile build/classes "$classpath" build/generated/de/therightstuff/monostrip/R.java src/de/therightstuff/monostrip/*
+"$bt/d8" --min-api 33 --lib "$jarpath" --output build/dex "$stdlib" "$libs"/*.jar build/classes/de/therightstuff/monostrip/*.class
 (cd build/dex && zip -q ../base.apk classes.dex)
 "$bt/zipalign" -f -p 4 build/base.apk build/aligned.apk
 if [[ ! -f debug.jks ]]; then
