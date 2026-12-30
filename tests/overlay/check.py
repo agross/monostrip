@@ -47,7 +47,7 @@ def suite(sdk, image, port, home):
         if run(*adb, "shell", "getprop", "ro.boot.qemu.avd_name") != name:
             raise SystemExit("Emulator changed")
         for variant in ("publisher", "overlay"):
-            apk = ROOT / f"app/build/outputs/apk/{variant}/app-{variant}.apk"
+            apk = ROOT / f"app/build/outputs/apk/fdroid/{variant}/app-fdroid-{variant}.apk"
             run(*adb, "install", "--no-incremental", "-t", "-g", apk, timeout=90)
         run(*adb, "shell", "appops", "set", APP, "SYSTEM_ALERT_WINDOW", "allow")
         run(*adb, "shell", "pm", "grant", APP, "android.permission.DUMP")

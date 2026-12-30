@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-exec ./gradlew assembleDebug testDebugUnitTest lintDebug assembleTheme
+exec ./gradlew assembleDebug testGithubDebugUnitTest testFdroidDebugUnitTest lintGithubDebug lintFdroidDebug assembleTheme

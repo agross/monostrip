@@ -7,7 +7,8 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 class UpdatesTest {
     private val url = "https://github.com/agross/monostrip/releases/download/0.100.0/monostrip-0.100.0.apk"
     private val release = """{"tag_name":"0.100.0","draft":false,"prerelease":false,"body":"Changes",
-        "assets":[{"name":"monostrip-0.100.0.apk","browser_download_url":"$url"}]}"""
+        "assets":[{"name":"monostrip-0.100.0-fdroid.apk","browser_download_url":"${url.removeSuffix(".apk")}-fdroid.apk"},
+        {"name":"monostrip-0.100.0.apk","browser_download_url":"$url"}]}"""
 
     @Test fun requireChecksumAndSameSignedUpgrade() {
         val offer = Offer("0.100.0", "")

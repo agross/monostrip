@@ -11,11 +11,16 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
-class UpdatePanel(
+internal fun Main.addUpdates(): UpdateControls {
+    group("APP UPDATES")
+    return UpdatePanel(this, text("", 14, ink), ::button)
+}
+
+private class UpdatePanel(
     private val activity: Activity,
     private val status: TextView,
     button: (String, () -> Unit) -> Button,
-) {
+) : UpdateControls {
     private val prefs = Updates.store(activity)
     private val directory = File(activity.cacheDir, "updates")
     private var offer: Offer? = null
@@ -47,7 +52,7 @@ class UpdatePanel(
         refresh()
     }
 
-    fun refresh() {
+    override fun refresh() {
         val state = Updates.cached(activity)
         val retry = state.retryAt > System.currentTimeMillis()
         if (transfer == null) offer = state.offer
@@ -148,7 +153,7 @@ class UpdatePanel(
         }
     }
 
-    fun result(request: Int, result: Int) {
+    override fun result(request: Int, result: Int) {
         when (request) {
             71 -> show(if (activity.packageManager.canRequestPackageInstalls())
                 "Access granted. Choose Download and install to continue." else "Installation access denied. Try again when ready.")
@@ -163,7 +168,7 @@ class UpdatePanel(
         }
     }
 
-    fun close() {
+    override fun close() {
         transfer?.cancel()
         transfer = null
     }

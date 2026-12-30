@@ -1,0 +1,9 @@
+See the temperature from your weather notification instead of the weather app’s logo. MonoStrip draws a row of notification icons next to the clock or below the status bar. It leaves your notifications untouched.
+
+• Adjust icon size, count, position and color for portrait and landscape.
+• Show only recovered icons or fall back to Android’s small notification icons.
+• Optionally show icons on the lock screen using an accessibility service that respects notification privacy settings.
+
+MonoStrip needs notification access and permission to display over other apps. Notification access can expose message contents. This build has no internet permission and stores no notification history.
+
+Designed for ColorOS and tested on the OnePlus 15. Basic use needs no root or ADB. Automatic positioning and some color options require additional permissions or Shizuku.

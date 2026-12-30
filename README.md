@@ -6,7 +6,7 @@ MonoStrip brings back monochrome notification icons on ColorOS without root. Whe
 
 Requires Android 15 (API 35) or later. Tested on OnePlus 15 CPH2747_17.0.2.301(EX01). MonoStrip uses a notification listener and a non-interactive overlay. It works offline and leaves notifications unchanged. Automatic color supports three selectable sources. Shizuku is optional.
 
-Open MonoStrip and enable notification access and display over other apps if prompted. Android gives a notification listener broad access to notification contents. The listener uses icon data, package and user identity, and notification ranking and privacy metadata. No notification data is logged or persisted. Launcher package visibility lets Android load icons referenced by resource ID. The updater stores release information separately from presentation preferences.
+Open MonoStrip and enable notification access and display over other apps if prompted. Android gives a notification listener broad access to notification contents. The listener uses icon data, package and user identity, and notification ranking and privacy metadata. No notification data is logged or persisted. Launcher package visibility lets Android load icons referenced by resource ID. The GitHub build stores release information separately from presentation preferences.
 
 - **Below status bar** shows a dark strip. **Inside status bar** starts with a limit of three icons. Automatic positioning reserves space for the clock and camera. The space depends on the clock, system icons and display scale. Adjust **Portrait · from top** and **Landscape · from top** independently. Both landscape directions share one value. Inside defaults to 13 dp in portrait and 9 dp in landscape. Below defaults to 44 dp in both. On upgrade, a 13 dp offset becomes 9 dp in landscape only. Other offsets carry over unchanged.
 - MonoStrip skips its own overlay alert, suspended and ambient notifications, and icons explicitly suppressed in the status bar. It excludes low-importance notifications when Android hides silent status icons.
@@ -15,7 +15,9 @@ Open MonoStrip and enable notification access and display over other apps if pro
 
 ## App updates
 
-Opening settings schedules one persisted daily job. Android may defer it for connectivity or battery limits. **Check for updates** joins any running check without changing the schedule. Automatic errors are silent; a last-known offer is not proof of freshness. GitHub retry deadlines survive restarts.
+The **F-Droid build** has no internet permission or built-in updater. Use your F-Droid client to update it. See [F-Droid distribution](fdroid/README.md) for build and submission instructions.
+
+The **GitHub build** includes an updater. Opening settings schedules one persisted daily job. Android may defer it for connectivity or battery limits. **Check for updates** joins any running check without changing the schedule. Automatic errors are silent; a last-known offer is not proof of freshness. GitHub retry deadlines survive restarts.
 
 Only the updater uses `INTERNET`. `ACCESS_NETWORK_STATE` lets Android constrain the job to a connected network and `RECEIVE_BOOT_COMPLETED` lets Android persist it across reboots. The app requests the latest stable release from `api.github.com/repos/agross/monostrip/releases/latest` over HTTPS. Checks send a fixed client name, not notification data, app lists, settings, diagnostics or personal identifiers. GitHub sees normal connection details such as the source IP. The app caches the version, release notes, check status, verification failures and retry time locally. Notifications, lock-screen privacy and rendering never trigger checks.
 
@@ -96,13 +98,13 @@ Select **Polling** to adjust the interval from 200 to 5000 ms in 100 ms steps. T
 Set `JAVA_HOME` and `ANDROID_HOME` to a JDK and Android SDK installation. CI uses JDK 25, Android SDK Platform 37.0 and Build Tools 36.0.0. The Gradle Wrapper downloads Gradle. The [Android app module](app/build.gradle.kts) uses built-in Kotlin support, targets JVM 17 and resolves Shizuku from Maven Central.
 
 ```sh
-./gradlew assembleDebug testDebugUnitTest lintDebug
-./gradlew installDebug
+./test.sh
+./gradlew installGithubDebug
 ```
 
-The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. Keep an existing `debug.jks` in the repository root to update installations from the old build. New checkouts use the standard Android debug keystore.
+Debug APKs are in `app/build/outputs/apk/github/debug/` and `app/build/outputs/apk/fdroid/debug/`. Keep an existing `debug.jks` in the repository root to update installations from the old build. New checkouts use the standard Android debug keystore.
 
-Run `./gradlew assembleRelease` to build `app/build/outputs/apk/release/app-release-unsigned.apk`. R8 shrinks code and resources. The [R8 rules](app/r8.pro) preserve names and the Shizuku service constructor. CI passes `--project-prop ciRunNumber=RUN` for release versioning and signs the APK in a separate job.
+Run `./gradlew assembleRelease` to build both unsigned APKs under `app/build/outputs/apk/<flavor>/release/`. R8 shrinks code and resources. The [R8 rules](app/r8.pro) preserve names and the Shizuku service constructor. CI passes `--project-prop ciRunNumber=RUN` for release versioning and signs both APKs in a separate job.
 
 ## Device checks
 

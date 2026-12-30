@@ -76,26 +76,30 @@ jobs:
 
       - name: Verify debug and theme signatures
         run: |
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/theme/app-theme.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/github/debug/app-github-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/fdroid/theme/app-fdroid-theme.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk
 
-      - name: Build release APK
+      - name: Build release APKs
         run: ./gradlew --stacktrace --project-prop "ciRunNumber=$GITHUB_RUN_NUMBER" assembleRelease
+
+      - name: Check release permissions and updater isolation
+        run: python3 tests/distribution.py
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7.0.2
         with:
           name: debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/github/debug/app-github-debug.apk
           if-no-files-found: error
           overwrite: true
 
-      - name: Stage unsigned APK for signing
+      - name: Stage unsigned APKs for signing
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: unsigned-apk
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          path: app/build/outputs/apk/*/release/app-*-release-unsigned.apk
           if-no-files-found: error
           overwrite: true
 

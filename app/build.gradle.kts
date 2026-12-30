@@ -14,6 +14,11 @@ android {
         versionCode = if (run == null) 13 else Math.addExact(1000, run)
         versionName = if (run == null) "0.13" else "0.$run.0"
     }
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") { dimension = "distribution" }
+        create("fdroid") { dimension = "distribution" }
+    }
     signingConfigs {
         getByName("debug") {
             val legacyKey = rootProject.file("debug.jks")
@@ -27,6 +32,8 @@ android {
     }
     buildTypes {
         release {
+            // Keep release APKs reproducible outside a Git checkout.
+            vcsInfo.include = false
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "r8.pro")
@@ -53,6 +60,11 @@ android {
     }
 }
 
+// Keep the standalone test apps free of the GitHub updater and its components.
+androidComponents.beforeVariants(androidComponents.selector().withFlavor("distribution" to "github")) {
+    if (it.buildType !in listOf("debug", "release")) it.enable = false
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
@@ -60,8 +72,8 @@ kotlin {
 }
 
 dependencies {
-    implementation("com.squareup.okhttp3:okhttp:5.5.1")
-    implementation("com.google.code.gson:gson:2.15.0")
+    "githubImplementation"("com.squareup.okhttp3:okhttp:5.5.1")
+    "githubImplementation"("com.google.code.gson:gson:2.15.0")
     implementation("dev.rikka.shizuku:api:13.1.5")
     debugImplementation("dev.rikka.shizuku:provider:13.1.5")
     releaseImplementation("dev.rikka.shizuku:provider:13.1.5")
@@ -69,7 +81,7 @@ dependencies {
 }
 
 tasks.register<JavaExec>("replayLockPolicy") {
-    val tests = tasks.named<Test>("testDebugUnitTest")
+    val tests = tasks.named<Test>("testGithubDebugUnitTest")
     classpath = tests.get().classpath
     mainClass.set("de.therightstuff.monostrip.Replay")
     args(rootProject.file("build/tla/policy.dump"))

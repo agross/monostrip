@@ -12,6 +12,12 @@ import android.provider.Settings
 import android.view.*
 import android.widget.*
 
+internal interface UpdateControls {
+    fun result(request: Int, result: Int)
+    fun close()
+    fun refresh()
+}
+
 open class Main : Activity() {
     lateinit var p: SharedPreferences
     lateinit var page: LinearLayout
@@ -56,7 +62,7 @@ open class Main : Activity() {
         return layout
     }
 
-    private fun group(title: String) {
+    internal fun group(title: String) {
         body = page
         val caption = text(title, 12, muted)
         caption.setAccessibilityHeading(true)
@@ -92,7 +98,7 @@ open class Main : Activity() {
         panel.addView(badge, dp(64), dp(64))
     }
 
-    private fun text(s: String, size: Int, color: Int): TextView {
+    internal fun text(s: String, size: Int, color: Int): TextView {
         val t = TextView(this)
         t.setText(s)
         t.setTextSize(size.toFloat())
@@ -102,7 +108,7 @@ open class Main : Activity() {
         return t
     }
 
-    private fun button(s: String, action: () -> Unit): Button {
+    internal fun button(s: String, action: () -> Unit): Button {
         val b = Button(this)
         b.setText(s)
         b.setAllCaps(false)
@@ -361,7 +367,7 @@ open class Main : Activity() {
         tintLabel.text = "$status\n${Strip.tintState}"
     }
 
-    private var updates: UpdatePanel? = null
+    private var updates: UpdateControls? = null
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -506,13 +512,11 @@ open class Main : Activity() {
                 },
             )
             .setId(R.id.test_status_bar)
-        if (javaClass == Main::class.java) {
-            group("APP UPDATES")
-            updates = UpdatePanel(this, text("", 14, ink), ::button)
-        }
+        if (javaClass == Main::class.java) updates = addUpdates()
         body = page
         text(
-            "Supports portrait and both landscape directions. Lock screen icons follow notification privacy settings. No notification history. Only the updater contacts GitHub.",
+            "Supports portrait and both landscape directions. Lock screen icons follow notification privacy settings. No notification history." +
+                if (updates != null) " Only the updater contacts GitHub." else " No internet access.",
             14,
             muted,
         )
