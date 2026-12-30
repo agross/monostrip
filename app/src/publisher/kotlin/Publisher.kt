@@ -6,25 +6,33 @@ import android.graphics.*
 import android.graphics.drawable.Icon
 import android.view.MotionEvent
 
+private var tapped = false
+
 class TouchActivity : Activity() {
     private var ready = false
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus && !ready) {
+            tapped = false
             ready = true
             publish(this, "post")
         }
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.action == MotionEvent.ACTION_UP) publish(this, "update")
+        // Acknowledge the tap without depending on another notification update.
+        if (event.action == MotionEvent.ACTION_UP) tapped = true
         return true
     }
 }
 
 class Publisher : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == "tapped") {
+            resultCode = if (tapped) Activity.RESULT_OK else Activity.RESULT_CANCELED
+            return
+        }
         publish(context, requireNotNull(intent.action))
         resultCode = Activity.RESULT_OK
     }

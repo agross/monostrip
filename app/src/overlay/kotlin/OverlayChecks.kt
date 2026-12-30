@@ -3,6 +3,7 @@ package de.therightstuff.monostrip
 import android.app.*
 import android.content.*
 import android.graphics.*
+import android.hardware.display.DisplayManager
 import android.os.*
 import android.view.*
 import android.service.notification.NotificationListenerService.*
@@ -22,9 +23,10 @@ class OverlayChecks : Instrumentation() {
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
             .bufferedReader().use { it.readText() }
 
-    private fun publish(mode: String) {
-        check("result=-1" in shell("am broadcast --include-stopped-packages -n $base.publisher/$base.Publisher -a $mode"))
-    }
+    private fun publisher(action: String) =
+        "result=-1" in shell("am broadcast --include-stopped-packages -n $base.publisher/$base.Publisher -a $action")
+
+    private fun publish(mode: String) = check(publisher(mode))
 
     private fun await(condition: () -> Boolean) {
         val deadline = SystemClock.elapsedRealtime() + 8000
@@ -125,14 +127,26 @@ class OverlayChecks : Instrumentation() {
                 position.contentEquals(intArrayOf(dp(36), dp(120)))
             }
             scenario = "touch delivered to publisher"
-            shell("input tap ${tap.x} ${tap.y}")
-            await { icon(vertical = true) }
+            check(!publisher("tapped"))
+            val down = SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                    tap.x.toFloat(), tap.y.toFloat(), 0)
+                try {
+                    event.source = InputDevice.SOURCE_TOUCHSCREEN
+                    check(automation.injectInputEvent(event, true))
+                } finally {
+                    event.recycle()
+                }
+            }
+            check(publisher("tapped"))
         }
         test("disable and restore without repost") {
+            await { icon() }
             configure { putBoolean("enabled", false) }
             await { rows().isEmpty() }
             configure { putBoolean("enabled", true) }
-            await { icon(vertical = true) }
+            await { icon() }
             clear()
         }
     }
@@ -181,6 +195,8 @@ class OverlayChecks : Instrumentation() {
     private fun lockScreen() {
         val keyguard = targetContext.getSystemService(KeyguardManager::class.java)!!
         val power = targetContext.getSystemService(PowerManager::class.java)!!
+        val displays = targetContext.getSystemService(DisplayManager::class.java)!!
+        fun display() = displays.getDisplay(Display.DEFAULT_DISPLAY)
         test("screen off removes normal window") {
             shell("locksettings set-disabled false")
             shell("settings put secure lock_screen_lock_after_timeout 0")
@@ -194,11 +210,16 @@ class OverlayChecks : Instrumentation() {
             rotate(Surface.ROTATION_90)
             await { icon() }
             shell("input keyevent KEYCODE_SLEEP")
-            await { !power.isInteractive && rows().isEmpty() }
+            // The power manager can become non-interactive before the display turns off.
+            await { !power.isInteractive && display().state == Display.STATE_OFF && rows().isEmpty() }
         }
         test("lock shows only public replacement") {
+            scenario = "keyguard locked before wake"
             await { keyguard.isKeyguardLocked }
+            scenario = "wake display with keyguard locked"
             shell("input keyevent KEYCODE_WAKEUP")
+            await { power.isInteractive && display().state == Display.STATE_ON && keyguard.isKeyguardLocked }
+            scenario = "lock shows only public replacement"
             await { keyguard.isKeyguardLocked && icon(vertical = true, locked = true) }
         }
         test("no room at lock offset") {
@@ -225,8 +246,7 @@ class OverlayChecks : Instrumentation() {
             shell("wm dismiss-keyguard")
             await { !keyguard.isKeyguardLocked }
             scenario = "landscape restored after keyguard"
-            val displays = targetContext.getSystemService(android.hardware.display.DisplayManager::class.java)!!
-            await { displays.getDisplay(Display.DEFAULT_DISPLAY)?.rotation == Surface.ROTATION_90 }
+            await { display().rotation == Surface.ROTATION_90 }
             scenario = "private icon restored in landscape"
             await { icon() && rows().single().display.rotation == Surface.ROTATION_90 }
         }
