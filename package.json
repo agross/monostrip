@@ -1,5 +1,6 @@
 {
   "name": "monostrip",
+  "license": "GPL-3.0-or-later",
   "private": true,
   "scripts": {
     "validate:openspec": "openspec validate --all --strict"

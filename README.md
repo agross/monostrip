@@ -147,3 +147,9 @@ Each run creates a fresh Android 15 AOSP virtual device, verifies its name and p
 Instrumentation checks the attached windows and draws their icon views into memory to verify shape and tint. It tests posting, updates, grouping, ambient suppression, fallback, final removal, manual position, touch delivery to another app, and disabling and restoring the row. Both placements rotate through landscape in each direction and back without reposting. The keyguard tests cover screen off, redaction, secret omission, insufficient space, service disconnection and restoration after swipe unlock. The polling tests use the DUMP grant to check the ongoing notification and its stop action. OnePlus icon recovery on real firmware, automatic tint from vendor logs or Shizuku, and biometric unlock still need manual checks.
 
 If boot fails, check hardware acceleration and select a free emulator port with `--port 5582`. For a missing SDK component, check `ANDROID_HOME` and the selected ABI. A failed scenario or missing instrumentation result exits nonzero. Repeat the same command for a clean run. Keep device captures, notification data and system diagnostics out of logs and bug reports.
+
+## License
+
+MonoStrip is free software. You can redistribute it and modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License or (at your option) any later version (`GPL-3.0-or-later`).
+
+MonoStrip comes without any warranty, including the implied warranties of merchantability and fitness for a particular purpose.
