@@ -53,16 +53,14 @@ class ThemeChecks : Instrumentation() {
     private fun verify(a: ThemeActivity, dark: Boolean) {
         checkIcon(a)
         check((Color.luminance(a.surface) < 0.5) == dark) { "Surface mode" }
-        if (Build.VERSION.SDK_INT >= 34) {
-            check(
-                a.primary ==
-                    a.getColor(
-                        if (dark) android.R.color.system_primary_dark
-                        else android.R.color.system_primary_light
-                    )
-            ) {
-                "System accent"
-            }
+        check(
+            a.primary ==
+                a.getColor(
+                    if (dark) android.R.color.system_primary_dark
+                    else android.R.color.system_primary_light
+                )
+        ) {
+            "System accent"
         }
         val group = a.getColor(R.color.surface_container)
         readable(a.ink, a.surface)

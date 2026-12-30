@@ -1,6 +1,6 @@
 # MonoStrip
 
-Android notification icon overlay tested on OnePlus 15 CPH2747_17.0.2.301(EX01). Runs as an Android notification listener and a non-interactive application overlay. No root or changes to native notifications. The overlay works offline. Automatic color supports three selectable sources. Shizuku is optional.
+Android notification icon overlay. Requires Android 15 (API 35) or later. Tested on OnePlus 15 CPH2747_17.0.2.301(EX01). Runs as an Android notification listener and a non-interactive application overlay. No root or changes to native notifications. The overlay works offline. Automatic color supports three selectable sources. Shizuku is optional.
 
 Open MonoStrip and enable notification access and display over other apps if prompted. Android gives a notification listener broad access to notification contents. The listener uses icon data, package and user identity, and notification ranking and privacy metadata. No notification data is logged or persisted. Launcher package visibility lets Android load icons referenced by resource ID. The updater stores release information separately from presentation preferences.
 
@@ -119,7 +119,7 @@ The Oplus window service has a multicast system bar appearance listener. [The re
 The GitHub repository is named monostrip. The Android app is MonoStrip, package `de.therightstuff.monostrip`.
 
 - Run `./test.sh` to build the debug and theme APKs, run the [JUnit tests](app/src/test/kotlin/) and check Android lint. The standalone [diagnostic probe](tests/Probe.java) is not part of this build.
-- Run `./tests/theme/check.sh` with one unlocked Android 13+ device or emulator connected. It installs and removes a separate test app to check light and dark modes without changing device preferences. Use `./tests/theme/check.sh --assemble-only` to build the test APK without running instrumentation.
+- Run `./tests/theme/check.sh` with one unlocked Android 15+ device or emulator connected. It installs and removes a separate test app to check light and dark modes without changing device preferences. Use `./tests/theme/check.sh --assemble-only` to build the test APK without running instrumentation.
 - Use the Node version in `.node-version`, then run `npm ci` and `npm run validate:openspec` to check the [behavior specifications](openspec/specs/).
 - Run `./docs/tla/check.sh` for [TLA+ model checking and Kotlin replay](docs/tla/README.md).
 

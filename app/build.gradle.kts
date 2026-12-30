@@ -7,7 +7,7 @@ android {
     compileSdk = 37
     defaultConfig {
         applicationId = "de.therightstuff.monostrip"
-        minSdk = 33
+        minSdk = 35
         targetSdk = 35
         val run = providers.gradleProperty("ciRunNumber").orNull?.toInt()
         require(run == null || run > 0)

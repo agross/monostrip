@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run on a connected Android 13+ device or emulator.
+# Run on a connected Android 15+ device or emulator.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 ./gradlew assembleTheme
