@@ -4,18 +4,21 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}"
 export PATH="$JAVA_HOME/bin:$PATH"
-sdk="${ANDROID_HOME:-$PWD/.sdk}"
-bt="$sdk/build-tools/35.0.0"
-if [[ ! -d "$bt" ]]; then bt="$sdk/build-tools/android-15"; fi
-platform="$sdk/platforms/android-35/android.jar"
+source ./android.sh
+source ./kotlin.sh
 out=build/theme
+rm -rf "$out/classes" "$out/dex"
 mkdir -p "$out/classes" "$out/dex"
-javac --release 17 -cp "$platform:build/classes" -d "$out/classes" tests/theme/*.java
-"$bt/d8" --min-api 33 --lib "$platform" --output "$out/dex" \
-    build/dex/classes.dex "$out"/classes/de/therightstuff/monostrip/*.class
-"$bt/aapt2" link -I "$platform" --manifest tests/theme/AndroidManifest.xml -o "$out/check.apk" build/res.zip
+compile "$out/classes" "$jarpath:build/classes" tests/theme/*.kt
+# The harness subclasses Main and uses members that R8 can remove from the app.
+"$bt/d8" --min-api 33 --lib "$jarpath" --output "$out/dex" \
+    "$stdlib" "$libs"/*.jar build/classes/de/therightstuff/monostrip/*.class \
+    "$out"/classes/de/therightstuff/monostrip/*.class
+"$bt/aapt2" link -I "$jarpath" --manifest tests/theme/AndroidManifest.xml -o "$out/check.apk" build/res.zip
 zip -jq "$out/check.apk" "$out/dex/classes.dex"
 "$bt/apksigner" sign --ks debug.jks --ks-pass pass:android "$out/check.apk"
+"$bt/apksigner" verify "$out/check.apk"
+if [[ ${1:-} == --assemble-only ]]; then exit 0; fi
 package=de.therightstuff.monostrip.themetest
 adb install --no-incremental -t "$out/check.apk"
 trap 'adb uninstall "$package"' EXIT
