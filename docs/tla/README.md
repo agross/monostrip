@@ -5,6 +5,7 @@ Run `./docs/tla/check.sh` from the repository root with JDK 21, the Android 35 p
 | OpenSpec | Model | Bounds and checks |
 | --- | --- | --- |
 | [Notification icons](../../openspec/specs/notification-icons/spec.md) | [Icons](Icons.tla) | Three candidates from two user/package pairs and self. Capacity, deduplication, suppression and fallback. |
+| [Notification icons](../../openspec/specs/notification-icons/spec.md) | [Placement](Placement.tla) | Coalesced layout requests, minute events and stale results across manual, locked and unlocked modes. |
 | [Lock screen](../../openspec/specs/lock-screen/spec.md) | [LockPolicy](LockPolicy.tla) | Eight effective preferences, three visibilities, four channel and ranking values each, two importance classes. Hiding takes priority over redaction. |
 | [Lock screen](../../openspec/specs/lock-screen/spec.md) | [Overlay](Overlay.tla) | Screen state, service connection, eligibility and pending refresh. A stable eligible unlock eventually displays the application row assuming fair refresh scheduling. |
 | [Automatic tint](../../openspec/specs/automatic-tint/spec.md) | [Tint](Tint.tla) | Three readers, manual color and automatic pill mode. Four representative intervals. Checks exclusive sessions, event confirmation and polling notice lifetime. |

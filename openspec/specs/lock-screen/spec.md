@@ -28,8 +28,8 @@ MonoStrip SHALL honor device policy and lock-screen notification, private and si
 - **THEN** even previously visible public icons disappear
 
 ### Requirement: Reserve space for the carrier and camera
-MonoStrip SHALL use an independent lock-screen left offset initially set to 101 dp and limit the row to whole icons before the camera boundary.
+MonoStrip SHALL use an independent manual lock-screen fallback initially set to 101 dp and limit the row to whole icons before the camera boundary.
 
 #### Scenario: A long carrier label requires extra room
-- **WHEN** the user increases the lock offset until no whole icon fits
+- **WHEN** manual placement is in use and the user increases the lock offset until no whole icon fits
 - **THEN** the locked row disappears and the unlocked offset stays unchanged

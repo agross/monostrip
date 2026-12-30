@@ -1,13 +1,51 @@
 # MonoStrip
 
-Debug prototype for OnePlus 15 CPH2747_17.0.2.301(EX01). Runs as an Android notification listener and a non-interactive application overlay. No root, network access or changes to native notifications. Automatic color supports three selectable sources. Shizuku is optional.
+Android notification icon overlay tested on OnePlus 15 CPH2747_17.0.2.301(EX01). Runs as an Android notification listener and a non-interactive application overlay. No root, network access or changes to native notifications. Automatic color supports three selectable sources. Shizuku is optional.
 
-Open MonoStrip and enable notification access and display over other apps if prompted. Android gives a notification listener broad access to notification contents. The code only uses icon data and package/user identity for deduplication. No notification data is logged or persisted. Launcher package visibility lets Android load icons referenced by resource ID. Only presentation preferences are saved.
+Open MonoStrip and enable notification access and display over other apps if prompted. Android gives a notification listener broad access to notification contents. The listener uses icon data, package and user identity, and notification ranking and privacy metadata. No notification data is logged or persisted. Launcher package visibility lets Android load icons referenced by resource ID. Only presentation preferences are saved.
 
-- **Below status bar** shows a dark strip. **Inside status bar** places up to three icons between the existing notification icons and the centered camera on the tested display. The space depends on the clock, system icons and display scale. Adjust offsets when needed.
+- **Below status bar** shows a dark strip. **Inside status bar** starts with a limit of three icons. Automatic positioning reserves space for the clock and camera. The space depends on the clock, system icons and display scale. Adjust offsets when needed.
 - MonoStrip skips its own overlay alert, suspended and ambient notifications, and icons explicitly suppressed in the status bar. It excludes low-importance notifications when Android hides silent status icons.
 - **Recovered icons only** excludes notifications without a usable original Oplus icon. Otherwise the app falls back to the standard small icon. Counters refer to notifications before grouping by app. The strip tints the alpha mask, so opaque app icons can appear as solid shapes.
-- **Show strip** hides the overlay without revoking access. Uninstall MonoStrip to remove its access. Portrait only. Android may hide overlays on sensitive screens. Position is manual. Native icons are still drawn by SystemUI.
+- **Show strip** hides the overlay without revoking access. Uninstall MonoStrip to remove its access. Portrait only. Android may hide overlays on sensitive screens. Native icons are still drawn by SystemUI.
+
+## Permissions and access
+
+For a manually positioned strip with a fixed icon color, enable only the first two entries. All other grants are optional and depend on the features you choose. Switching off a feature stops its work but leaves its grants in place.
+
+| Access | When needed and why | Enable or revoke |
+| --- | --- | --- |
+| Notification access | Required to receive posted icons and ranking, detect removals and apply Android privacy rules. This access can expose message content. | Android Settings → Notification access → MonoStrip |
+| Display over other apps (`SYSTEM_ALERT_WINDOW`) | Required to draw the non-interactive strip. MonoStrip checks this grant for both windows. | Android Settings → Display over other apps → MonoStrip |
+| Accessibility service | Optional lock-screen window because ColorOS hides ordinary overlays there. MonoStrip requests no screen reading, gestures, screenshots or accessibility events. | Accessibility → Downloaded apps → MonoStrip lock screen |
+| System diagnostics (`DUMP`) | Automatic positioning reads SystemUI view bounds. Polling for icon color reads the window appearance region. This grant allows broad system diagnostics. | ADB commands below |
+| Usage access (`PACKAGE_USAGE_STATS`) | Automatic positioning only. Android checks this permission before returning SystemUI service diagnostics. It can expose app usage history. MonoStrip never queries usage history. | ADB commands below. On the tested build, the Usage access toggle alone was insufficient. |
+| Device logs (`READ_LOGS`) | Device-log tint reader only. Broad access to system logs lets the app identify SystemUI appearance changes. Android may also require per-session consent. | ADB commands below and **Start log access**. **Stop log access** ends the session. |
+| Shizuku (`moe.shizuku.manager.permission.API_V23`) | Shizuku tint reader only. Grants shell-level access to run a filtered log reader. | **Connect Shizuku** and approve in Shizuku. Revoke in Shizuku’s authorized apps. |
+| Send notifications (`POST_NOTIFICATIONS`) | Polling for icon color only. The ongoing notice discloses polling and provides a stop action. The polling channel must also be enabled. | Android Settings → Apps → MonoStrip → Notifications |
+
+Run only the commands for the features you want from an authorized ADB computer. The two positioning grants are independent of log access and Shizuku.
+
+```sh
+# Automatic left offset (both). Polling for tint needs only the first diagnostic grant.
+adb shell pm grant de.therightstuff.monostrip android.permission.DUMP
+adb shell pm grant de.therightstuff.monostrip android.permission.PACKAGE_USAGE_STATS
+
+# Device-log tint only
+adb shell pm grant de.therightstuff.monostrip android.permission.READ_LOGS
+```
+
+Replace `pm grant` with `pm revoke` to remove any of these grants. Reopen MonoStrip after changing permissions. Removing DUMP affects both automatic placement and tint polling. An unrestricted battery setting can help if ColorOS stops background services. It is optional.
+
+The [manifest](AndroidManifest.xml) uses `BIND_NOTIFICATION_LISTENER_SERVICE` and `BIND_ACCESSIBILITY_SERVICE` to restrict who can bind to the services. The Shizuku provider requires callers to hold `INTERACT_ACROSS_USERS_FULL`. These are caller restrictions, with no grants needed by MonoStrip. Package visibility queries let MonoStrip find SystemUI and Shizuku and resolve icons from launchable apps. MonoStrip requests no Internet permission.
+
+## Automatic left offset
+
+With **Placement → Automatic left offset** enabled (the default) and both positioning grants, an inside-status-bar strip follows the right edge of the visible clock or operator label. **Extra gap** adds 0–24 dp before the strip, initially 4 dp. A hidden clock frees its space. The lock-screen carrier and clock have their own measurement. Excess icons are dropped before the camera boundary.
+
+Placement has no polling timer. A background worker requests the SystemUI status bar and notification shade window controllers on activation, wake, lock transitions, relevant configuration, carrier and clock setting changes, or **Measure again**. While automatic placement is active and the screen is unlocked, each Android minute-change broadcast triggers one status-bar-only read after layout settles. This accounts for variable-width digits. The lock-screen measurement stays cached. Showing seconds does not trigger a read every second. Nearby changes are combined. Notification updates reuse the measured bounds. The diagnostic stream can contain unrelated UI details. MonoStrip retains only numeric geometry in memory and never logs or saves the stream.
+
+Below the status bar, with missing grants, or when ColorOS returns an unfamiliar layout, the two manual left sliders apply. The view names are firmware-specific. Tap **Measure again** if a carrier or clock change does not produce a system event. The separate **Polling** tint source and existing keyguard wake checks are independent of placement.
 
 ## Appearance
 
@@ -15,9 +53,9 @@ Settings follow Android’s light or dark mode and system accent. The summary sh
 
 ## Lock screen
 
-Version 0.12 adds an optional accessibility overlay for the awake lock screen. In MonoStrip, tap **Open accessibility settings** and choose **Downloaded apps → MonoStrip lock screen**. The service is optional. **Disable lock screen overlay** turns it off without changing other accessibility services. When disconnected, the lock screen strip stays hidden.
+An optional accessibility overlay supports the awake lock screen. In MonoStrip, tap **Open accessibility settings** and choose **Downloaded apps → MonoStrip lock screen**. The service is optional. **Disable lock screen overlay** turns it off without changing other accessibility services. When disconnected, the lock screen strip stays hidden.
 
-ColorOS hides the standard application overlay while locked. With the optional service connected, MonoStrip uses its accessibility window token to draw a separate non-touchable, non-focusable row of filtered icons. It removes that window on unlock and uses the ordinary application overlay again. The **Lock screen · from left** slider sets a separate offset, initially 101 dp to clear the carrier name at the tested screen scale. The unlocked offset and placement presets do not change it. Both modes share vertical position and size. Excess lock-screen icons are omitted to avoid the camera cutout. Adjust the lock-screen offset if the carrier label changes. The [service configuration](res/xml/lock_overlay.xml) requests no accessibility events, gesture control, screen retrieval, screenshot access or key filtering. Notification access and automatic color permissions remain separate.
+ColorOS hides the standard application overlay while locked. With the optional service connected, MonoStrip uses its accessibility window token to draw a separate non-touchable, non-focusable row of filtered icons. It removes that window on unlock and uses the ordinary application overlay again. The **Lock screen · manual left** slider sets a separate fallback offset, initially 101 dp to clear the carrier name at the tested screen scale. The unlocked offset and placement presets do not change it. Both modes share vertical position and size. Excess lock-screen icons are omitted to avoid the camera cutout. Adjust the lock-screen offset if the carrier label changes. The [service configuration](res/xml/lock_overlay.xml) requests no accessibility events, gesture control, screen retrieval, screenshot access or key filtering. Notification access and automatic color permissions remain separate.
 
 For the prepared row, MonoStrip follows Android’s notification and private-content preferences, device policy, and the visibility exposed by each notification’s ranking and channel. It observes changes to the lock screen notification, private content and silent notification settings. The existing silent status bar, DND and app filters still apply. The master display switch must be on. Screen off and always-on display remain excluded.
 
@@ -38,15 +76,6 @@ In **Icon color**, turn on **Automatic icon color**, turn off **Dark background*
 The current reader status and its control appear at the top of MonoStrip and under **Icon color**. Device logs and Shizuku show **Active** after receiving a valid SystemUI event. **Waiting** means there is no confirmed event yet. **Stop log access** ends the current session without revoking READ_LOGS. **Stop Shizuku listener** disconnects only MonoStrip. Stopping Shizuku or polling selects manual color. Tap **Enable automatic color** to resume.
 
 Select **Polling** to adjust the interval from 200 to 5000 ms in 100 ms steps. The default is 800 ms. The interval is saved across restarts. Changing it updates the active timer and ongoing notification. Shorter intervals can increase battery use.
-
-Grant only the ADB permissions you plan to use. READ_LOGS grants broad log access and DUMP grants broad diagnostic access. Use `pm revoke` in place of `pm grant` to remove one. Switching sources leaves the grants intact.
-
-```sh
-adb shell pm grant de.therightstuff.monostrip android.permission.READ_LOGS
-adb shell pm grant de.therightstuff.monostrip android.permission.DUMP
-adb shell am force-stop de.therightstuff.monostrip
-adb shell am start -n de.therightstuff.monostrip/.Main
-```
 
 [Android 17's log access service](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/services/core/java/com/android/server/logcat/LogcatManagerService.java#423) requires a foreground app for a fresh consent request. After a denial, stop log access and retry after the one-minute decision cache expires. Both event readers filter for SystemUI UID, CommandQueueLogger and display 0 appearance changes, reading bit 8. They retain no log lines. The display-wide flag may differ from regional appearance in split screen. Polling reads the window service diagnostic stream without storing it. It pauses when there are no eligible icons, in landscape and while locked. Blocking notifications prevents polling.
 

@@ -29,6 +29,8 @@ public class Strip extends NotificationListenerService {
     TintEvents events;
     ShizukuEvents shizuku;
     Polling polling;
+    AutoOffset offsets;
+    private Boolean lastLocked;
     private String source = "";
     private Boolean currentDark;
     static String tintState = "";
@@ -78,6 +80,7 @@ public class Strip extends NotificationListenerService {
             handler.removeCallbacks(render);
             if (Intent.ACTION_SCREEN_OFF.equals(i.getAction()) && !power.isInteractive()) {
                 hide();
+                offsets.setEnabled(false,getResources().getDisplayMetrics().widthPixels);
                 report("Strip paused");
                 return;
             }
@@ -90,6 +93,7 @@ public class Strip extends NotificationListenerService {
         events = new TintEvents(this, this::onTint);
         shizuku = new ShizukuEvents(this, this::onTint);
         polling = new Polling(this, this::onTint);
+        offsets = new AutoOffset(this,this::schedule);
         wm = getSystemService(WindowManager.class);
         power = getSystemService(PowerManager.class);
         keyguard = getSystemService(KeyguardManager.class);
@@ -102,8 +106,9 @@ public class Strip extends NotificationListenerService {
     }
     public void onListenerConnected() { active = this; schedule(); }
     public void onListenerDisconnected() { stop(); }
-    public void onDestroy() { getContentResolver().unregisterContentObserver(lockSettings); unregisterReceiver(screen); stop(); events.close(); shizuku.close(); polling.close(); super.onDestroy(); }
+    public void onDestroy() { getContentResolver().unregisterContentObserver(lockSettings); unregisterReceiver(screen); stop(); events.close(); shizuku.close(); polling.close(); offsets.close(); super.onDestroy(); }
     private void stop() {
+        offsets.setEnabled(false,0);
         handler.removeCallbacks(unlockCheck);
         handler.removeCallbacks(render);
         source=""; currentDark=null; tintState="";
@@ -112,7 +117,7 @@ public class Strip extends NotificationListenerService {
         hide();
         if (active == this) { active = null; report("Listener disconnected"); }
     }
-    public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); schedule(); }
+    public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); offsets.invalidate(true); schedule(); }
     public void onNotificationPosted(StatusBarNotification n) { schedule(); }
     public void onNotificationRemoved(StatusBarNotification n) { schedule(); }
     public void onNotificationRankingUpdate(RankingMap m) { schedule(); }
@@ -179,9 +184,24 @@ public class Strip extends NotificationListenerService {
             || !power.isInteractive()
             || getResources().getConfiguration().orientation != Configuration.ORIENTATION_PORTRAIT) {
             handler.removeCallbacks(unlockCheck);
+            offsets.setEnabled(false,getResources().getDisplayMetrics().widthPixels);
             hide(); report("Strip paused"); return;
         }
         boolean locked=keyguard.isKeyguardLocked();
+        WindowMetrics metrics = wm.getCurrentWindowMetrics();
+        int width = metrics.getBounds().width();
+        int y = dp(p.getInt("y",44));
+        boolean inside=y < metrics.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top;
+        boolean automatic=p.getBoolean("autoOffset",true) && inside && AutoOffset.granted(this);
+        offsets.setEnabled(automatic,width);
+        if (lastLocked!=null && lastLocked!=locked) offsets.invalidate(false);
+        lastLocked=locked;
+        BarBounds.Edge edge=offsets.edge(locked);
+        int left=edge==null ? dp(locked ? p.getInt("lockX",LockPlacement.DEFAULT_X_DP) : p.getInt("x",14))
+            : edge.right()+dp(p.getInt("offsetGap",4));
+        offsets.status=!inside ? "Below the status bar · manual offsets" :
+            edge==null ? "Using manual offsets until bounds are available" :
+            (locked ? "Lock screen" : "Status bar")+" · "+Math.round(left/getResources().getDisplayMetrics().density)+" dp from left";
         // Never attach an unfiltered row to the accessibility window.
         LockOverlay target=locked ? LockOverlay.connected : null;
         if (target!=lockHost) hide();
@@ -229,21 +249,17 @@ public class Strip extends NotificationListenerService {
         }
         int count = Math.min(icons.size(),p.getInt("count",4));
         int size = p.getInt("size",16);
-        int y = dp(p.getInt("y",44));
-        int left = dp(locked ? p.getInt("lockX",LockPlacement.DEFAULT_X_DP) : p.getInt("x",14));
-        WindowMetrics metrics = wm.getCurrentWindowMetrics();
-        int width = metrics.getBounds().width();
-        if (locked) {
-            int end = width;
+        if (locked || edge!=null) {
+            int end = edge==null ? width : edge.limit();
             DisplayCutout cutout = metrics.getWindowInsets().getDisplayCutout();
             if (cutout != null) {
                 Rect camera = cutout.getBoundingRectTop();
                 if (!camera.isEmpty() && y < camera.bottom && left < camera.right)
-                    end = camera.left - dp(4);
+                    end = Math.min(end,camera.left - dp(4));
             }
             // Drop excess icons rather than moving the strip back over the carrier.
             count = LockPlacement.fit(count,left,end,dp(5),dp(size+4));
-            if (count==0 && !icons.isEmpty()) { hide(); report("No room at this lock screen offset"); return; }
+            if (count==0 && !icons.isEmpty()) { hide(); report("No room at this offset"); return; }
         }
         String status = eligible+" eligible  ·  "+saved+" saved  ·  "+loaded+" recovered";
         if (count == 0) { hide(); report(status+"\nNo matching icons"); return; }
@@ -284,7 +300,7 @@ public class Strip extends NotificationListenerService {
         lp.gravity = Gravity.TOP | Gravity.LEFT;
         lp.setFitInsetsTypes(0);
         lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        lp.x = locked ? left : Math.min(left,Math.max(0,width-dp(10+count*(size+4))));
+        lp.x = (locked || edge!=null) ? left : Math.min(left,Math.max(0,width-dp(10+count*(size+4))));
         lp.y = y;
         lp.alpha = Math.min(0.8f,getSystemService(android.hardware.input.InputManager.class).getMaximumObscuringOpacityForTouch());
         lp.setTitle(locked ? "MonoStripLock" : "MonoStrip");

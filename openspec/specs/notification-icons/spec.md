@@ -33,3 +33,27 @@ The strip SHALL be non-interactive, require notification and overlay access, and
 #### Scenario: Native icons are disabled in ColorOS
 - **WHEN** the user chooses Do not show and an eligible notification remains
 - **THEN** the overlay can still render it without modifying or reposting the notification
+
+### Requirement: Position the strip from SystemUI bounds
+For automatic inside-bar placement with DUMP and PACKAGE_USAGE_STATS, MonoStrip SHALL use the rightmost visible clock or operator edge in the appropriate SystemUI start container, add the configured 0–24 dp gap (default 4 dp), and fit only whole icons before the camera. It SHALL retain only numeric layout data in memory and refresh on layout-related events or explicit requests without an app polling timer.
+
+#### Scenario: Keyguard replaces the clock with a longer carrier
+- **WHEN** the display locks and the carrier ends farther right than the normal clock
+- **THEN** the locked strip uses the carrier edge and preserves the unlocked offset for unlock
+
+#### Scenario: Hidden clock
+- **WHEN** the clock is explicitly hidden and no operator label occupies the row
+- **THEN** the strip begins at the start content inset plus the configured gap
+
+#### Scenario: Manual fallback
+- **WHEN** the strip is below the status bar, automatic positioning is off, a grant is missing or measurement fails
+- **THEN** the corresponding manual offset remains usable without changing the saved values
+
+#### Scenario: Repeated notification updates
+- **WHEN** notifications arrive while the layout stays unchanged
+- **THEN** the strip reuses cached geometry without another diagnostic request
+
+#### Scenario: The clock changes width
+- **WHEN** Android broadcasts a minute change while automatic placement is active and unlocked
+- **THEN** MonoStrip remeasures the status bar without reading the notification shade or discarding the cached carrier bounds
+- **AND** minute changes while locked or asleep do not request a measurement

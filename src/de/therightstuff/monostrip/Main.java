@@ -16,7 +16,8 @@ public class Main extends Activity {
     LinearLayout page, body;
     TextView summary, stats, tintLabel;
     Button listener,overlay,sourceAction,lockButton;
-    TextView lockInfo;
+    TextView lockInfo,offsetInfo;
+    Button remeasure;
     Switch autoSwitch;
     TextView sourceHelp, readerStatus, intervalLabel;
     Button quickAction;
@@ -210,6 +211,12 @@ public class Main extends Activity {
             "Off · Enable MonoStrip lock screen in Accessibility. The service draws icons only and cannot read the screen or control gestures.");
         autoSwitch.setChecked(p.getBoolean("auto",true));
         Strip s=Strip.active;
+        boolean useOffset=p.getBoolean("autoOffset",true);
+        boolean granted=AutoOffset.granted(this);
+        offsetInfo.setText(!useOffset ? "Using the manual left offsets." :
+            !granted ? "Using manual offsets. Grant DUMP and PACKAGE_USAGE_STATS via ADB for automatic placement." :
+            s==null ? "Waiting for notification access" : s.offsets.status);
+        remeasure.setVisibility(useOffset && granted && s!=null ? View.VISIBLE : View.GONE);
         String source=p.getString("source","logs");
         int showInterval=source.equals("poll") ? View.VISIBLE : View.GONE;
         intervalLabel.setVisibility(showInterval);
@@ -294,7 +301,7 @@ public class Main extends Activity {
         overlay=button("Allow display over other apps",()->startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()))));
         group("LOCK SCREEN");
         lockInfo=text("",14,muted);
-        slider("lockX","Lock screen · from left",0,320,LockPlacement.DEFAULT_X_DP);
+        slider("lockX","Lock screen · manual left",0,320,LockPlacement.DEFAULT_X_DP);
         lockButton=button("",()->{
             LockOverlay service=LockOverlay.connected;
             if (service!=null) service.disableSelf();
@@ -304,7 +311,13 @@ public class Main extends Activity {
         button("Below status bar",()->preset(14,44,true));
         button("Inside status bar",()->preset(101,13,false));
         text("To hide native icons, choose Do not show in the phone’s Status bar settings.",14,muted);
-        slider("x","Unlocked · from left",0,320,14);
+        toggle("autoOffset","Automatic left offset",true);
+        offsetInfo=text("",14,muted);
+        remeasure=button("Measure again",()->{
+            if (Strip.active!=null) Strip.active.offsets.invalidate(false);
+        });
+        slider("offsetGap","Extra gap",0,24,4);
+        slider("x","Unlocked · manual left",0,320,14);
         slider("y","From top",0,180,44);
         slider("size","Icon size",10,28,16);
         slider("count","Maximum icons",1,8,4);
