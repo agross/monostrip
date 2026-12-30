@@ -81,7 +81,7 @@ Select **Polling** to adjust the interval from 200 to 5000 ms in 100 ms steps. T
 
 ## Build
 
-Set `JAVA_HOME` and `ANDROID_HOME` to a JDK and Android SDK installation. CI uses JDK 21, Android SDK Platform 35 and Build Tools 36.0.0. The Gradle Wrapper downloads Gradle. The [Android app module](app/build.gradle.kts) uses built-in Kotlin support, targets JVM 17 and resolves Shizuku from Maven Central.
+Set `JAVA_HOME` and `ANDROID_HOME` to a JDK and Android SDK installation. CI uses JDK 25, Android SDK Platform 35 and Build Tools 36.0.0. The Gradle Wrapper downloads Gradle. The [Android app module](app/build.gradle.kts) uses built-in Kotlin support, targets JVM 17 and resolves Shizuku from Maven Central.
 
 ```sh
 ./gradlew assembleDebug testDebugUnitTest lintDebug
