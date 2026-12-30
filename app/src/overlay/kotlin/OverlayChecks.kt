@@ -213,8 +213,18 @@ class OverlayChecks : Instrumentation() {
             await { keyguard.isKeyguardLocked && LockOverlay.connected == null && rows().isEmpty() }
         }
         test("unlock restores private original without repost") {
+            // The keyguard can force portrait on wake. Set the desired unlocked
+            // orientation again before dismissing, without touching the fixture.
+            check(automation.setRotation(Surface.ROTATION_90))
             shell("wm dismiss-keyguard")
-            await { !keyguard.isKeyguardLocked && icon() && rows().single().display.rotation == Surface.ROTATION_90 }
+            await { !keyguard.isKeyguardLocked }
+            scenario = "landscape restored after keyguard"
+            val displays = targetContext.getSystemService(android.hardware.display.DisplayManager::class.java)!!
+            await { displays.getDisplay(Display.DEFAULT_DISPLAY)?.rotation == Surface.ROTATION_90 }
+            scenario = "private icon restored in landscape"
+            await { icon() && rows().single().display.rotation == Surface.ROTATION_90 }
+        }
+        test("return to portrait after unlock") {
             rotate(Surface.ROTATION_0)
             clear()
         }
