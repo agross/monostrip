@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "de.therightstuff.monostrip"
-    compileSdk = 35
+    compileSdk = 37
     defaultConfig {
         applicationId = "de.therightstuff.monostrip"
         minSdk = 33
