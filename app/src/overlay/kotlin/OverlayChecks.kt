@@ -137,6 +137,51 @@ class OverlayChecks : Instrumentation() {
         }
     }
 
+    private fun lockScreen() {
+        val keyguard = targetContext.getSystemService(KeyguardManager::class.java)!!
+        val power = targetContext.getSystemService(PowerManager::class.java)!!
+        test("screen off removes normal window") {
+            shell("locksettings set-disabled false")
+            shell("settings put secure lock_screen_lock_after_timeout 0")
+            shell("settings put secure lock_screen_show_notifications 1")
+            shell("settings put secure lock_screen_allow_private_notifications 0")
+            shell("settings put secure enabled_accessibility_services $base.overlay/$base.LockOverlay")
+            shell("settings put secure accessibility_enabled 1")
+            await { LockOverlay.connected != null }
+            publish("private")
+            await { icon() }
+            shell("input keyevent KEYCODE_SLEEP")
+            await { !power.isInteractive && rows().isEmpty() }
+        }
+        test("lock shows only public replacement") {
+            await { keyguard.isKeyguardLocked }
+            shell("input keyevent KEYCODE_WAKEUP")
+            await { keyguard.isKeyguardLocked && icon(vertical = true, locked = true) }
+        }
+        test("no room at lock offset") {
+            configure { putInt("lockX", 2000) }
+            await { rows().isEmpty() && Strip.stats == "No room at this offset" }
+            configure { remove("lockX") }
+            await { icon(vertical = true, locked = true) }
+        }
+        test("secret omitted while locked") {
+            publish("secret")
+            await { keyguard.isKeyguardLocked && fixtures().size == 1 && rows().isEmpty() }
+        }
+        test("lock overlay disconnect") {
+            publish("private")
+            await { icon(vertical = true, locked = true) }
+            shell("settings delete secure enabled_accessibility_services")
+            shell("settings put secure accessibility_enabled 0")
+            await { keyguard.isKeyguardLocked && LockOverlay.connected == null && rows().isEmpty() }
+        }
+        test("unlock restores private original without repost") {
+            shell("wm dismiss-keyguard")
+            await { !keyguard.isKeyguardLocked && icon() }
+            clear()
+        }
+    }
+
     override fun onStart() {
         try {
             prefs.edit().putBoolean("autoOffset", false).putBoolean("auto", false)
@@ -156,6 +201,7 @@ class OverlayChecks : Instrumentation() {
             }
             notifications()
             placement()
+            lockScreen()
             check(passed > 0)
             finish(Activity.RESULT_OK, Bundle().apply { putString("overlay", "passed") })
         } catch (failure: Throwable) {
