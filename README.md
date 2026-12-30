@@ -6,7 +6,7 @@ Open MonoStrip and enable notification access and display over other apps if pro
 
 - **Below status bar** shows a dark strip. **Inside status bar** starts with a limit of three icons. Automatic positioning reserves space for the clock and camera. The space depends on the clock, system icons and display scale. Adjust offsets when needed.
 - MonoStrip skips its own overlay alert, suspended and ambient notifications, and icons explicitly suppressed in the status bar. It excludes low-importance notifications when Android hides silent status icons.
-- **Recovered icons only** excludes notifications without a usable original Oplus icon. Otherwise the app falls back to the standard small icon. Counters refer to notifications before grouping by app. The strip tints the alpha mask, so opaque app icons can appear as solid shapes.
+- **Recovered icons only** excludes notifications without a usable original Oplus icon. Otherwise the app falls back to the standard small icon. Counters refer to notifications before grouping by app. For opaque tiles with a flat background and a distinct foreground, MonoStrip extracts and tints the glyph. Other icons keep their original alpha mask. Complex artwork can still appear as a solid shape.
 - **Show strip** hides the overlay without revoking access. Uninstall MonoStrip to remove its access. Portrait only. Android may hide overlays on sensitive screens. Native icons are still drawn by SystemUI.
 
 ## Permissions and access

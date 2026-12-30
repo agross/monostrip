@@ -203,6 +203,29 @@ class Strip : NotificationListenerService() {
         return try { icon.loadDrawable(this)?.mutate() } catch (_: RuntimeException) { null }
     }
 
+    private fun glyph(icon: Drawable): Drawable {
+        if (icon is Animatable) return icon
+        val n = TileMask.SIZE
+        val bounds = icon.copyBounds()
+        return try {
+            val sample = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+            icon.setBounds(0, 0, n, n)
+            icon.draw(Canvas(sample))
+            val pixels = IntArray(n * n)
+            sample.getPixels(pixels, 0, n, 0, 0, n, n)
+            val crop = TileMask.extract(pixels) ?: return icon
+            val mask = Bitmap.createBitmap(
+                pixels, crop.y * n + crop.x, n, crop.size, crop.size, Bitmap.Config.ARGB_8888
+            )
+            BitmapDrawable(resources, mask)
+        } catch (_: RuntimeException) {
+            // Hardware bitmaps and some other drawables cannot draw on a software canvas.
+            icon
+        } finally {
+            icon.bounds = bounds
+        }
+    }
+
     private fun isOwnNotification(item: StatusBarNotification): Boolean {
         if (packageName == item.packageName) return true
         // Android posts the overlay warning on behalf of this app.
@@ -347,7 +370,7 @@ class Strip : NotificationListenerService() {
         strip.setPadding(geometry.padding, dp(3), geometry.padding, dp(3))
         for (i in 0 until count) {
             val v = ImageView(this)
-            v.setImageDrawable(icons[i])
+            v.setImageDrawable(glyph(icons[i]))
             v.setColorFilter(if (black) Color.BLACK else Color.WHITE, PorterDuff.Mode.SRC_IN)
             v.scaleType = ImageView.ScaleType.FIT_CENTER
             val cell = LinearLayout.LayoutParams(geometry.cell, dp(size))

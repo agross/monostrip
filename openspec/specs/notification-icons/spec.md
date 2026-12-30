@@ -25,7 +25,18 @@ For unrestricted entries MonoStrip SHALL prefer a loadable oplus_small_icon, ski
 
 #### Scenario: Normal fallback
 - **WHEN** fallback is enabled and only the standard small icon loads
-- **THEN** MonoStrip renders its tinted alpha mask
+- **THEN** MonoStrip applies the same rendering rules as for a recovered icon
+
+### Requirement: Render monochrome glyphs
+MonoStrip SHALL extract a contrasting foreground from static, mostly opaque tiles with a uniform outer background regardless of the posting package. It SHALL apply the current tint to the resulting mask. Extraction SHALL operate only on icons selected for display after privacy filtering.
+
+#### Scenario: A light or dark glyph on a solid tile
+- **WHEN** a selected icon contains a distinct foreground on a flat tile, such as a white download arrow on green
+- **THEN** the strip shows the tinted foreground with the tile background removed and preserves the glyph proportions
+
+#### Scenario: No reliable foreground
+- **WHEN** an icon is animated, cannot be sampled, has sparse coverage, or lacks a distinct foreground or uniform background
+- **THEN** the strip tints the original alpha mask
 
 ### Requirement: Keep the overlay local and passive
 The strip SHALL be non-interactive, require notification and overlay access, and disappear when disabled, empty, non-interactive or in landscape. It SHALL leave native icon settings to the user and SHALL NOT log, persist or transmit notification data.
