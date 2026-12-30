@@ -18,8 +18,7 @@ class AutoOffset(private val context: Context, private val redraw: Runnable) {
     private var fullRead = false
     private var busy = false
     private var width = 0
-    private var generation = 0
-    private var layout: BarBounds.Layout? = null
+    private val cache = BarBounds.Cache()
     var status = "Waiting for status bar"
 
     private val settings = object : ContentObserver(main) {
@@ -57,18 +56,20 @@ class AutoOffset(private val context: Context, private val redraw: Runnable) {
     }
 
     fun invalidate(clear: Boolean) {
-        generation++
+        cache.invalidate(clear)
         fullRead = true
-        if (clear) layout = null
         if (enabled) request()
     }
 
-    fun setEnabled(use: Boolean, displayWidth: Int) {
-        if (enabled == use && width == displayWidth) return
+    fun setEnabled(use: Boolean, displayWidth: Int, rotation: Int = -1) {
+        val changed = cache.update(displayWidth, rotation)
+        if (enabled == use && !changed) return
+        if (!changed) cache.invalidate(true)
         enabled = use
-        main.removeCallbacks(measure)
-        invalidate(width != displayWidth)
         width = displayWidth
+        fullRead = true
+        main.removeCallbacks(measure)
+        if (enabled) request()
     }
 
     private fun request() {
@@ -79,12 +80,12 @@ class AutoOffset(private val context: Context, private val redraw: Runnable) {
 
     fun edge(locked: Boolean): BarBounds.Edge? {
         if (!enabled) return null
-        return if (locked) layout?.locked else layout?.unlocked
+        return if (locked) cache.layout?.locked else cache.layout?.unlocked
     }
 
     private fun measure() {
         if (!enabled || busy) return
-        val token = generation
+        val token = cache.generation
         val pixels = width
         busy = true
         val includeLock = fullRead
@@ -94,11 +95,10 @@ class AutoOffset(private val context: Context, private val redraw: Runnable) {
             main.post {
                 busy = false
                 if (!enabled) return@post
-                if (token != generation) {
+                if (!cache.accept(token, result, includeLock)) {
                     request()
                     return@post
                 }
-                layout = if (includeLock || layout == null) result else layout?.copy(unlocked = result?.unlocked)
                 redraw.run()
             }
         }

@@ -137,6 +137,41 @@ class OverlayChecks : Instrumentation() {
         }
     }
 
+    private fun rotate(rotation: Int) {
+        lateinit var previous: LinearLayout
+        runOnMainSync { previous = rows().single() }
+        check(automation.setRotation(rotation))
+        await {
+            val row = rows().singleOrNull() ?: return@await false
+            row !== previous && row.display.rotation == rotation && !row.isLayoutRequested
+        }
+    }
+
+    private fun rotations() {
+        for ((x, y, pill) in listOf(Triple(101, 13, false), Triple(14, 44, true))) {
+            test("rotate ${if (pill) "below" else "inside"} status bar without repost") {
+                configure { putInt("x", x).putInt("y", y).putBoolean("pill", pill) }
+                publish("post")
+                await { icon() }
+                for (rotation in listOf(Surface.ROTATION_90, Surface.ROTATION_270, Surface.ROTATION_0)) {
+                    rotate(rotation)
+                    await {
+                        if (!icon()) return@await false
+                        val row = rows().single()
+                        val position = IntArray(2)
+                        row.getLocationOnScreen(position)
+                        val nav = Strip.active!!.getSystemService(WindowManager::class.java)!!
+                            .currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
+                        position.contentEquals(intArrayOf(maxOf(dp(x), nav.left), dp(y)))
+                    }
+                }
+                check(prefs.getInt("x", -1) == x && prefs.getInt("y", -1) == y)
+                clear()
+            }
+        }
+        configure { putBoolean("pill", false) }
+    }
+
     private fun lockScreen() {
         val keyguard = targetContext.getSystemService(KeyguardManager::class.java)!!
         val power = targetContext.getSystemService(PowerManager::class.java)!!
@@ -149,6 +184,8 @@ class OverlayChecks : Instrumentation() {
             shell("settings put secure accessibility_enabled 1")
             await { LockOverlay.connected != null }
             publish("private")
+            await { icon() }
+            rotate(Surface.ROTATION_90)
             await { icon() }
             shell("input keyevent KEYCODE_SLEEP")
             await { !power.isInteractive && rows().isEmpty() }
@@ -177,7 +214,8 @@ class OverlayChecks : Instrumentation() {
         }
         test("unlock restores private original without repost") {
             shell("wm dismiss-keyguard")
-            await { !keyguard.isKeyguardLocked && icon() }
+            await { !keyguard.isKeyguardLocked && icon() && rows().single().display.rotation == Surface.ROTATION_90 }
+            rotate(Surface.ROTATION_0)
             clear()
         }
     }
@@ -198,6 +236,9 @@ class OverlayChecks : Instrumentation() {
             test("polling notice follows row lifetime") {
                 configure { putBoolean("auto", true).putString("source", "poll") }
                 await { notice() != null }
+                rotate(Surface.ROTATION_270)
+                await { notice() != null && Strip.active!!.polling.running() }
+                rotate(Surface.ROTATION_0)
                 configure { putBoolean("enabled", false) }
                 await { notice() == null && rows().isEmpty() }
                 configure { putBoolean("enabled", true) }
@@ -235,6 +276,7 @@ class OverlayChecks : Instrumentation() {
             }
             notifications()
             placement()
+            rotations()
             lockScreen()
             tint()
             check(passed > 0)

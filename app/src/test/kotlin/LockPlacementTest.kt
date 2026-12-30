@@ -6,6 +6,26 @@ class LockPlacementTest {
     }
 
     @org.junit.Test
+    fun landscapeBounds() {
+        val row = LockPlacement.Row(5, 20, 0)
+        fun place(camera: LockPlacement.Cutout? = null, y: Int = 10, edge: BarBounds.Edge? = null) =
+            row.place(5, 8, edge, 4, 140, 10, 20, y, 22, listOfNotNull(camera), 4)
+        val left = LockPlacement.Cutout(0, 31, 26, 60, onLeft = true)
+        val right = LockPlacement.Cutout(84, 5, 140, 60)
+        check(place() == LockPlacement.Position(10, 5))
+        check(place(left) == LockPlacement.Position(30, 4))
+        check(place(left.copy(left = 12)) == place(left))
+        check(place(left, 9) == place())
+        check(place(right) == LockPlacement.Position(10, 3))
+        check(place(right.copy(left = 83)).count == 2)
+        check(place(right, 60) == place())
+        check(place(right, edge = BarBounds.Edge(46, 100)) == LockPlacement.Position(50, 1))
+        check(place(right, edge = BarBounds.Edge(47, 100)).count == 0)
+        check(place(edge = BarBounds.Edge(46, 79)).count == 0)
+        check(place(LockPlacement.Cutout(44, 0, 65, 50)).count == 1)
+    }
+
+    @org.junit.Test
     fun placeLockIcons() {
         val left = Math.round(LockPlacement.DEFAULT_X_DP * 3.5f)
         val manual = LockPlacement.Row.create(false, false, 18, 49, 63)

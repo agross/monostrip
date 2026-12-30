@@ -8,6 +8,17 @@ Show only permitted icons while the keyguard is visible and restore the normal r
 ### Requirement: Isolate locked and unlocked windows
 MonoStrip SHALL use only the optional accessibility overlay while locked and only the application overlay while unlocked. It SHALL request no screen reading, gestures or accessibility events and SHALL display neither row on screen off or always-on display.
 
+The strip SHALL follow the keyguard's actual orientation and enforce privacy before loading icons on every transition.
+
+#### Scenario: Lock while rotating
+- **WHEN** the keyguard appears during rotation
+- **THEN** remove the application row and display only privacy-filtered icons through the connected accessibility overlay
+- **AND** show neither row without that overlay, with lock notifications disabled, asleep or on always-on display
+
+#### Scenario: Unlock in landscape
+- **WHEN** the keyguard clears in landscape
+- **THEN** replace the locked row with the eligible application overlay at current unlocked bounds without a notification change
+
 #### Scenario: Accessibility disconnects
 - **WHEN** the lock overlay service disconnects while locked
 - **THEN** the locked row disappears without falling back to the application overlay

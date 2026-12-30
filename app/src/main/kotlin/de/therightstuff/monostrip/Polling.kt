@@ -54,8 +54,22 @@ class Polling(private val context: Context, private val tint: Consumer<Boolean?>
     private var window: IBinder? = null
     private var job: ScheduledFuture<*>? = null
     private var intervalMs = 0
-    private var generation = 0
-    @Volatile private var center = 0
+
+    class Samples {
+        var generation = 0
+            private set
+        var center = 0
+            private set
+
+        fun move(x: Int) {
+            if (center != x) invalidate()
+            center = x
+        }
+
+        fun invalidate() { generation++ }
+    }
+
+    private val samples = Samples()
 
     init {
         val channel = NotificationChannel(CHANNEL, "Status bar polling", NotificationManager.IMPORTANCE_LOW)
@@ -86,23 +100,26 @@ class Polling(private val context: Context, private val tint: Consumer<Boolean?>
     }
 
     fun start(x: Int, ms: Int) {
-        center = x
         if (context.checkSelfPermission("android.permission.DUMP") != PackageManager.PERMISSION_GRANTED) return pause("Grant DUMP via ADB to poll")
         if (!allowed(context)) return pause("Allow notifications to start polling")
-        if (running() && ms == intervalMs) return
+        if (running() && ms == intervalMs && samples.center == x) return
         try {
             showNotice(ms)
         } catch (_: SecurityException) {
             return pause("Notification unavailable · polling paused")
         }
-        job?.cancel(false)
+        job?.let {
+            it.cancel(false)
+            if (intervalMs != ms) samples.invalidate()
+        }
         intervalMs = ms
-        val id = ++generation
+        samples.move(x)
+        val id = samples.generation
         status = "Active · Polling every $ms ms"
         job = worker.scheduleWithFixedDelay({
-            val dark = read(center)
+            val dark = read(x)
             main.post {
-                if (id != generation) return@post
+                if (id != samples.generation) return@post
                 if (!allowed(context)) {
                     pause("Notifications disabled · polling paused")
                     tint.accept(null)
@@ -113,7 +130,7 @@ class Polling(private val context: Context, private val tint: Consumer<Boolean?>
 
     fun stop() {
         val current = job ?: return
-        generation++
+        samples.invalidate()
         current.cancel(false)
         job = null
         manager.cancel(ID)

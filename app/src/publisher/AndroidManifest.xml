@@ -1,7 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application android:testOnly="true" android:label="Synthetic publisher">
-        <activity android:name=".TouchActivity" android:exported="true"/>
+        <!-- Keep rotation from recreating the publisher and reposting its fixture. -->
+        <activity android:name=".TouchActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"/>
         <receiver android:name=".Publisher" android:exported="true" android:permission="android.permission.DUMP"/>
     </application>
 </manifest>

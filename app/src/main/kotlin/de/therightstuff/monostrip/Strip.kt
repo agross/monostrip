@@ -5,6 +5,7 @@ import android.content.*
 import android.content.res.Configuration
 import android.graphics.*
 import android.graphics.drawable.*
+import android.hardware.display.DisplayManager
 import android.os.*
 import android.provider.Settings
 import android.service.notification.*
@@ -31,6 +32,26 @@ class Strip : NotificationListenerService() {
     lateinit var shizuku: ShizukuEvents
     lateinit var polling: Polling
     lateinit var offsets: AutoOffset
+    private lateinit var displays: DisplayManager
+    private var rotation = -1
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) {}
+        override fun onDisplayRemoved(id: Int) {}
+        override fun onDisplayChanged(id: Int) {
+            // Opposite landscape orientations can have identical configurations.
+            if (id == Display.DEFAULT_DISPLAY && active === this@Strip && currentRotation() != rotation)
+                geometryChanged()
+        }
+    }
+
+    private fun currentRotation() = displays.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: -1
+
+    private fun geometryChanged() {
+        hide()
+        offsets.invalidate(true)
+        schedule()
+    }
+
     private var lastLocked: Boolean? = null
     private var source = ""
     private var currentDark: Boolean? = null
@@ -107,6 +128,8 @@ class Strip : NotificationListenerService() {
         polling = Polling(this, ::onTint)
         offsets = AutoOffset(this, ::schedule)
         wm = requireNotNull(getSystemService(WindowManager::class.java))
+        displays = requireNotNull(getSystemService(DisplayManager::class.java))
+        displays.registerDisplayListener(displayListener, handler)
         power = requireNotNull(getSystemService(PowerManager::class.java))
         keyguard = requireNotNull(getSystemService(KeyguardManager::class.java))
         for (key in LockVisibility.KEYS)
@@ -126,6 +149,7 @@ class Strip : NotificationListenerService() {
 
     override fun onDestroy() {
         contentResolver.unregisterContentObserver(lockSettings)
+        displays.unregisterDisplayListener(displayListener)
         unregisterReceiver(screen)
         stop()
         events.close()
@@ -153,8 +177,7 @@ class Strip : NotificationListenerService() {
 
     override fun onConfigurationChanged(c: Configuration) {
         super.onConfigurationChanged(c)
-        offsets.invalidate(true)
-        schedule()
+        if (active === this) geometryChanged()
     }
 
     override fun onNotificationPosted(n: StatusBarNotification) = schedule()
@@ -249,42 +272,54 @@ class Strip : NotificationListenerService() {
             events.setEnabled(source == "logs")
             shizuku.setEnabled(source == "shizuku")
         }
-        if (!p.getBoolean("enabled", true) || !Settings.canDrawOverlays(this) || !power.isInteractive ||
-            resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT) {
+        if (!p.getBoolean("enabled", true) || !Settings.canDrawOverlays(this) || !power.isInteractive) {
             handler.removeCallbacks(unlockCheck)
             offsets.setEnabled(false, resources.displayMetrics.widthPixels)
             return unavailable("Strip paused")
         }
         val locked = keyguard.isKeyguardLocked
-        val metrics = wm.currentWindowMetrics
-        val width = metrics.bounds.width()
-        val y = dp(p.getInt("y", 44))
-        val inside = y < metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
-        val automatic = p.getBoolean("autoOffset", true) && inside && AutoOffset.granted(this)
-        offsets.setEnabled(automatic, width)
-        if (lastLocked != null && lastLocked != locked) offsets.invalidate(false)
-        lastLocked = locked
-        val edge = offsets.edge(locked)
-        val left = when {
-            edge != null -> edge.right + dp(p.getInt("offsetGap", 0))
-            locked -> dp(p.getInt("lockX", LockPlacement.DEFAULT_X_DP))
-            else -> dp(p.getInt("x", 14))
-        }
-        offsets.status = when {
-            !inside -> "Below the status bar · manual offsets"
-            edge == null -> "Using manual offsets until bounds are available"
-            else -> (if (locked) "Lock screen" else "Status bar") +
-                " · ${Math.round(left / resources.displayMetrics.density)} dp from left"
-        }
-        // Never attach an unfiltered row to the accessibility window.
         val target = if (locked) LockOverlay.connected else null
-        if (target !== lockHost) hide()
+        val newRotation = currentRotation()
+        if (target !== lockHost || lastLocked != locked || rotation != newRotation) hide()
+        rotation = newRotation
         val lock = if (locked) LockVisibility.read(this) else null
         if (lock != null) {
             waitForUnlock()
             if (target == null) return unavailable("Lock screen overlay off")
             if (!lock.enabled) return unavailable("Lock screen notifications disabled")
         } else handler.removeCallbacks(unlockCheck)
+        val host = target ?: this
+        wm = host.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val metrics = wm.currentWindowMetrics
+        val width = metrics.bounds.width()
+        val size = p.getInt("size", 16)
+        val height = dp(size) + 2 * dp(3)
+        val nav = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
+        val bottom = metrics.bounds.height() - nav.bottom - height
+        if (bottom < 0) return unavailable("No room at this offset")
+        val y = dp(p.getInt("y", 44)).coerceIn(0, bottom)
+        val inside = y < metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
+        val automatic = p.getBoolean("autoOffset", true) && inside && AutoOffset.granted(this)
+        offsets.setEnabled(automatic, width, rotation)
+        if (lastLocked != null && lastLocked != locked) offsets.invalidate(false)
+        lastLocked = locked
+        val edge = offsets.edge(locked)
+        val manual = if (locked) dp(p.getInt("lockX", LockPlacement.DEFAULT_X_DP)) else dp(p.getInt("x", 14))
+        val pill = p.getBoolean("pill", true)
+        val geometry = LockPlacement.Row.create(edge != null, pill, dp(5), dp(size), dp(size + 4))
+        val camera = metrics.windowInsets.displayCutout
+        val cutouts = camera?.boundingRects.orEmpty().map {
+            LockPlacement.Cutout(it.left, it.top, it.right, it.bottom, it == camera?.boundingRectLeft)
+        }
+        val position = geometry.place(p.getInt("count", 4), manual, edge, dp(p.getInt("offsetGap", 0)),
+            width, nav.left, nav.right, y, height, cutouts, dp(4))
+        offsets.status = when {
+            !inside -> "Below the status bar · manual offsets"
+            edge == null -> "Using manual offsets until bounds are available"
+            else -> (if (locked) "Lock screen" else "Status bar") +
+                " · ${Math.round(position.x / resources.displayMetrics.density)} dp from left"
+        }
+        if (position.count == 0) return unavailable("No room at this offset")
         val all = try { activeNotifications } catch (_: RuntimeException) { null }
             ?: return unavailable("Waiting for notifications")
         val icons = ArrayList<Drawable>()
@@ -326,29 +361,15 @@ class Strip : NotificationListenerService() {
             } catch (_: RuntimeException) { continue }
             if (d != null && seen.add(key)) icons.add(d)
         }
-        var count = minOf(icons.size, p.getInt("count", 4))
-        val size = p.getInt("size", 16)
-        val pill = p.getBoolean("pill", true)
-        val geometry = LockPlacement.Row.create(edge != null, pill, dp(5), dp(size), dp(size + 4))
-        if (locked || edge != null) {
-            var end = edge?.limit ?: width
-            val camera = metrics.windowInsets.displayCutout?.boundingRectTop
-            if (camera != null && !camera.isEmpty && y < camera.bottom && left < camera.right)
-                end = minOf(end, camera.left - dp(4))
-            // Drop excess icons rather than moving the strip back over the carrier.
-            count = geometry.fit(count, left, end)
-            if (count == 0 && icons.isNotEmpty()) return unavailable("No room at this offset")
-        }
+        val count = minOf(icons.size, position.count)
         val status = "$eligible eligible  ·  $saved saved  ·  $loaded recovered"
         if (count == 0) return unavailable("$status\nNo matching icons")
-        if (locked != keyguard.isKeyguardLocked || !power.isInteractive) {
+        if (locked != keyguard.isKeyguardLocked || !power.isInteractive || rotation != currentRotation()) {
             hide()
             return schedule()
         }
         val strip = row ?: run {
             lockHost = target
-            val host = target ?: this
-            wm = host.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             LinearLayout(host).also {
                 row = it
                 it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -384,7 +405,7 @@ class Strip : NotificationListenerService() {
         lp.gravity = Gravity.TOP or Gravity.LEFT
         lp.setFitInsetsTypes(0)
         lp.layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        lp.x = if (locked || edge != null) left else minOf(left, maxOf(0, width - geometry.width(count)))
+        lp.x = position.x
         lp.y = y
         lp.alpha = minOf(0.8f, requireNotNull(getSystemService(android.hardware.input.InputManager::class.java))
             .maximumObscuringOpacityForTouch)
