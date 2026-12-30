@@ -50,6 +50,7 @@ def suite(sdk, image, port, home):
             apk = ROOT / f"app/build/outputs/apk/{variant}/app-{variant}.apk"
             run(*adb, "install", "--no-incremental", "-t", "-g", apk, timeout=90)
         run(*adb, "shell", "appops", "set", APP, "SYSTEM_ALERT_WINDOW", "allow")
+        run(*adb, "shell", "pm", "grant", APP, "android.permission.DUMP")
         result = run(*adb, "shell", "am", "instrument", "-w", f"{APP}/{BASE}.OverlayChecks", timeout=180)
         for line in result.splitlines():
             if line.startswith("INSTRUMENTATION_STATUS: scenario="):

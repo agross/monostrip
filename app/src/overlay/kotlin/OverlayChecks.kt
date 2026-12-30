@@ -182,6 +182,36 @@ class OverlayChecks : Instrumentation() {
         }
     }
 
+    private fun tint() {
+        test("manual tint") {
+            publish("post")
+            await { icon() }
+            configure { putBoolean("dark", true) }
+            await { icon(color = Color.BLACK) }
+        }
+        val manager = targetContext.getSystemService(NotificationManager::class.java)!!
+        fun notice() = manager.activeNotifications.singleOrNull { it.id == Polling.ID }?.notification
+        if (targetContext.checkSelfPermission("android.permission.DUMP") !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            report("SKIP polling lifetime (requires DUMP grant)")
+        } else {
+            test("polling notice follows row lifetime") {
+                configure { putBoolean("auto", true).putString("source", "poll") }
+                await { notice() != null }
+                configure { putBoolean("enabled", false) }
+                await { notice() == null && rows().isEmpty() }
+                configure { putBoolean("enabled", true) }
+                await { notice() != null && rows().size == 1 }
+            }
+            test("stop polling from notification") {
+                notice()!!.actions.single().actionIntent.send()
+                await { notice() == null && !Strip.active!!.polling.running() && icon(color = Color.BLACK) }
+            }
+        }
+        clear()
+        report("SKIP vendor tint sources (requires OnePlus firmware or Shizuku)")
+    }
+
     override fun onStart() {
         try {
             prefs.edit().putBoolean("autoOffset", false).putBoolean("auto", false)
@@ -202,6 +232,7 @@ class OverlayChecks : Instrumentation() {
             notifications()
             placement()
             lockScreen()
+            tint()
             check(passed > 0)
             finish(Activity.RESULT_OK, Bundle().apply { putString("overlay", "passed") })
         } catch (failure: Throwable) {
