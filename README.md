@@ -4,7 +4,7 @@ MonoStrip brings back monochrome notification icons on ColorOS without root. Whe
 
 ![The same five notifications on a OnePlus 15. ColorOS shows a weather app logo where MonoStrip shows 9°.](docs/monostrip.png)
 
-Requires Android 15 (API 35) or later. Tested on OnePlus 15 CPH2747_17.0.2.301(EX01). MonoStrip uses a notification listener and a non-interactive overlay. It works offline and leaves notifications unchanged. Automatic color supports three selectable sources. Shizuku is optional.
+Requires Android 15 (API 35) or later. Tested on OnePlus 15 CPH2747_17.0.2.301(EX01). MonoStrip uses a notification listener and a non-interactive overlay. It works offline and leaves notifications unchanged. MonoStrip can automatically match the status bar icon color using device logs, Shizuku or polling. Shizuku is optional.
 
 Open MonoStrip and enable notification access and display over other apps if prompted. Android gives a notification listener broad access to notification contents. The listener uses icon data, package and user identity, and notification ranking and privacy metadata. No notification data is logged or persisted. Launcher package visibility lets Android load icons referenced by resource ID. The GitHub build stores release information separately from presentation preferences.
 
