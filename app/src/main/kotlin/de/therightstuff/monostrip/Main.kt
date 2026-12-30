@@ -356,8 +356,21 @@ open class Main : Activity() {
         tintLabel.text = "$status\n${Strip.tintState}"
     }
 
+    private var updates: UpdatePanel? = null
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        updates?.result(requestCode, resultCode)
+    }
+
+    override fun onDestroy() {
+        updates?.close()
+        super.onDestroy()
+    }
+
     override fun onResume() {
         super.onResume()
+        updates?.refresh()
         Strip.changed = Runnable { permissions() }
         permissions()
         update()
@@ -486,9 +499,13 @@ open class Main : Activity() {
                 },
             )
             .setId(R.id.test_status_bar)
+        if (javaClass == Main::class.java) {
+            group("APP UPDATES")
+            updates = UpdatePanel(this, text("", 14, ink), ::button)
+        }
         body = page
         text(
-            "Portrait only. Lock screen icons follow notification privacy settings. No network access or notification history.",
+            "Portrait only. Lock screen icons follow notification privacy settings. No notification history. Only the updater contacts GitHub.",
             14,
             muted,
         )

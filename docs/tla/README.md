@@ -4,6 +4,7 @@ Run `./docs/tla/check.sh` from the repository root with the [Android build prere
 
 | OpenSpec | Model | Bounds and checks |
 | --- | --- | --- |
+| [App updates](../../openspec/specs/app-updates/spec.md) | [Updates](Updates.tla) | One in-flight check, persistent retry gate, cached offer and user-initiated download. Models verification and Android consent as distinct gates, not network or APK internals. |
 | [Notification icons](../../openspec/specs/notification-icons/spec.md) | [Icons](Icons.tla) | Three candidates from two user/package pairs and self. Capacity, deduplication, suppression and fallback. |
 | [Notification icons](../../openspec/specs/notification-icons/spec.md) | [Placement](Placement.tla) | Coalesced layout requests, minute events and stale results across manual, locked and unlocked modes. |
 | [Lock screen](../../openspec/specs/lock-screen/spec.md) | [LockPolicy](LockPolicy.tla) | Eight effective preferences, three visibilities, four channel and ranking values each, two importance classes. Hiding takes priority over redaction. |

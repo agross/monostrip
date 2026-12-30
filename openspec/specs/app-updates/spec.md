@@ -1,0 +1,53 @@
+# App updates
+
+## Purpose
+Keep GitHub installations current without coupling updates to notification handling.
+
+## Requirements
+
+### Requirement: Independent checks
+MonoStrip SHALL persist one network-constrained daily check from first settings launch, join manual and scheduled requests, and honor GitHub retry deadlines across restarts. Only public release requests over HTTPS SHALL leave the updater, without notification data, app lists, preferences, diagnostics or personal identifiers.
+
+#### Scenario: Android defers a job
+- **WHEN** the device reboots or loses connectivity
+- **THEN** Android retains one periodic schedule and checks when permitted without replaying missed checks
+- **AND** notifications, lock privacy and overlay rendering work offline without starting checks
+
+#### Scenario: Manual refresh during a scheduled check
+- **WHEN** the user taps Check for updates
+- **THEN** settings shows progress and the shared result without resetting the schedule
+
+#### Scenario: Check fails
+- **WHEN** GitHub limits requests, a bounded request fails or the response is unusable
+- **THEN** automatic failure is quiet and a manual failure shows inline retry guidance, including any deadline
+- **AND** a cached newer offer remains visible as last known, never as an up-to-date result
+
+### Requirement: Stable releases only
+The updater SHALL compare numeric components with trailing zero padding and only offer newer stable agross/monostrip releases with the matching project APK URL.
+
+#### Scenario: Numeric increase
+- **WHEN** 0.100.0 with monostrip-0.100.0.apk follows 0.99
+- **THEN** settings shows the version, available notes, Download and install and a separate direct APK link without downloading or requesting access
+
+#### Scenario: Already current
+- **WHEN** the installed version is 0.100 and the latest is 0.100.0 or older
+- **THEN** a successful manual check reports no update and removes the old offer
+
+### Requirement: User-controlled installation
+MonoStrip SHALL download only on request, verify before installation, and require Android confirmation for every upgrade.
+
+#### Scenario: Download interrupted
+- **WHEN** the user cancels during progress or a transfer fails
+- **THEN** partial files are discarded and no automatic retry or installer starts
+
+#### Scenario: Verification fails
+- **WHEN** the published .apk.sha256, package, signer, selected version or higher version code cannot be verified
+- **THEN** the app discards the file and offers a fresh check instead of an installation or browser bypass
+
+#### Scenario: Permission or confirmation refused
+- **WHEN** the user declines installation access, cancels the Android prompt or installation fails
+- **THEN** settings explains the outcome and waits for explicit user action
+
+#### Scenario: Upgrade confirmed
+- **WHEN** the user grants access for a requested update and approves the verified upgrade in Android
+- **THEN** the new version retains settings and removes its offer on launch

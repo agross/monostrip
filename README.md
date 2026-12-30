@@ -1,13 +1,21 @@
 # MonoStrip
 
-Android notification icon overlay tested on OnePlus 15 CPH2747_17.0.2.301(EX01). Runs as an Android notification listener and a non-interactive application overlay. No root, network access or changes to native notifications. Automatic color supports three selectable sources. Shizuku is optional.
+Android notification icon overlay tested on OnePlus 15 CPH2747_17.0.2.301(EX01). Runs as an Android notification listener and a non-interactive application overlay. No root or changes to native notifications. The overlay works offline. Automatic color supports three selectable sources. Shizuku is optional.
 
-Open MonoStrip and enable notification access and display over other apps if prompted. Android gives a notification listener broad access to notification contents. The listener uses icon data, package and user identity, and notification ranking and privacy metadata. No notification data is logged or persisted. Launcher package visibility lets Android load icons referenced by resource ID. Only presentation preferences are saved.
+Open MonoStrip and enable notification access and display over other apps if prompted. Android gives a notification listener broad access to notification contents. The listener uses icon data, package and user identity, and notification ranking and privacy metadata. No notification data is logged or persisted. Launcher package visibility lets Android load icons referenced by resource ID. The updater stores release information separately from presentation preferences.
 
 - **Below status bar** shows a dark strip. **Inside status bar** starts with a limit of three icons. Automatic positioning reserves space for the clock and camera. The space depends on the clock, system icons and display scale. Adjust offsets when needed.
 - MonoStrip skips its own overlay alert, suspended and ambient notifications, and icons explicitly suppressed in the status bar. It excludes low-importance notifications when Android hides silent status icons.
 - **Recovered icons only** excludes notifications without a usable original Oplus icon. Otherwise the app falls back to the standard small icon. Counters refer to notifications before grouping by app. For opaque tiles with a flat background and a distinct foreground, MonoStrip extracts and tints the glyph. Other icons keep their original alpha mask. Complex artwork can still appear as a solid shape.
 - **Show strip** hides the overlay without revoking access. Uninstall MonoStrip to remove its access. Portrait only. Android may hide overlays on sensitive screens. Native icons are still drawn by SystemUI.
+
+## App updates
+
+Opening settings schedules one persisted daily job. Android may defer it for connectivity or battery limits. **Check for updates** joins any running check without changing the schedule. Automatic errors are silent; a last-known offer is not proof of freshness. GitHub retry deadlines survive restarts.
+
+Only the updater uses `INTERNET`. `ACCESS_NETWORK_STATE` lets Android constrain the job to a connected network and `RECEIVE_BOOT_COMPLETED` lets Android persist it across reboots. The app requests the latest stable release from `api.github.com/repos/agross/monostrip/releases/latest` over HTTPS. Checks send a fixed client name, not notification data, app lists, settings, diagnostics or personal identifiers. GitHub sees normal connection details such as the source IP. The app caches the version, release notes, check status, verification failures and retry time locally. Notifications, lock-screen privacy and rendering never trigger checks.
+
+**Download and install** requests installation access (`REQUEST_INSTALL_PACKAGES`) if needed. After granting access, tap again. MonoStrip downloads the checksum and APK from this project's GitHub release (including GitHub's release asset host). It checks SHA-256, package, signer, exact version and increasing version code before asking Android to confirm. Cancellation or failure requires a new user action. A successful upgrade keeps preferences. **Direct APK link** opens the GitHub download externally, not the in-app installer. If verification fails, check again; the direct link for that version is hidden.
 
 ## Permissions and access
 
@@ -37,7 +45,7 @@ adb shell pm grant de.therightstuff.monostrip android.permission.READ_LOGS
 
 Replace `pm grant` with `pm revoke` to remove any of these grants. Reopen MonoStrip after changing permissions. Removing DUMP affects both automatic placement and tint polling. An unrestricted battery setting can help if ColorOS stops background services. It is optional.
 
-The [manifest](app/AndroidManifest.xml) uses `BIND_NOTIFICATION_LISTENER_SERVICE` and `BIND_ACCESSIBILITY_SERVICE` to restrict who can bind to the services. The Shizuku provider requires callers to hold `INTERACT_ACROSS_USERS_FULL`. These are caller restrictions, with no grants needed by MonoStrip. Package visibility queries let MonoStrip find SystemUI and Shizuku and resolve icons from launchable apps. MonoStrip requests no Internet permission.
+The [manifest](app/AndroidManifest.xml) uses `BIND_NOTIFICATION_LISTENER_SERVICE` and `BIND_ACCESSIBILITY_SERVICE` to restrict who can bind to the services. The Shizuku provider requires callers to hold `INTERACT_ACROSS_USERS_FULL`. These are caller restrictions, with no grants needed by MonoStrip. Package visibility queries let MonoStrip find SystemUI and Shizuku and resolve icons from launchable apps.
 
 ## Automatic left offset
 
