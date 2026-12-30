@@ -6,7 +6,7 @@ Keep MonoStrip settings legible in the Android system theme while preserving ind
 ## Requirements
 
 ### Requirement: Follow the system palette and mode
-MonoStrip SHALL use Android dynamic colors and follow the current light or dark mode for the launch background, settings surfaces, controls, status bar and navigation bar. Android 13 SHALL use the system tonal palette. Android 14 and later SHALL use the corresponding Material system color roles.
+MonoStrip SHALL use Android dynamic colors and follow the current light or dark mode for the launch background, settings surfaces, controls, status bar and navigation bar. MonoStrip SHALL use the corresponding Material system color roles.
 
 #### Scenario: Android switches to dark mode
 - **WHEN** Android changes from light to dark while settings are open

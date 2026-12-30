@@ -5,6 +5,13 @@ Recover monochrome notification glyphs on ColorOS while leaving Android notifica
 
 ## Requirements
 
+### Requirement: Minimum Android version
+MonoStrip SHALL require Android 15 (API 35) or later.
+
+#### Scenario: Installation on an older device
+- **WHEN** a user tries to install MonoStrip on Android 14 or earlier
+- **THEN** Android rejects the APK because its minimum SDK exceeds the device API level
+
 ### Requirement: Respect notification eligibility
 MonoStrip SHALL ignore its own notifications and Android's overlay alert for MonoStrip. For ranked entries it SHALL exclude suspended, ambient and status-bar-suppressed items and honor the system silent-icon preference.
 
