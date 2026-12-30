@@ -16,19 +16,19 @@ class Polling(private val context: Context, private val tint: Consumer<Boolean?>
         const val DEFAULT_MS = 800
         const val ID = 800
         const val CHANNEL = "polling"
-        @JvmField var status = "Polling paused"
+        var status = "Polling paused"
         private val REGION = Pattern.compile(
             "AppearanceRegion\\{(.*?)bounds=\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]")
 
-        @JvmStatic fun interval(prefs: SharedPreferences) = prefs.getInt("pollMs", DEFAULT_MS).coerceIn(MIN_MS, MAX_MS)
+        fun interval(prefs: SharedPreferences) = prefs.getInt("pollMs", DEFAULT_MS).coerceIn(MIN_MS, MAX_MS)
 
-        @JvmStatic fun allowed(c: Context): Boolean {
+        fun allowed(c: Context): Boolean {
             val nm = c.getSystemService(NotificationManager::class.java) ?: return false
             val channel = nm.getNotificationChannel(CHANNEL)
             return nm.areNotificationsEnabled() && channel?.importance != NotificationManager.IMPORTANCE_NONE
         }
 
-        @JvmStatic fun parse(input: BufferedReader, x: Int): Boolean? {
+        fun parse(input: BufferedReader, x: Int): Boolean? {
             var regions = false
             while (true) {
                 val line = input.readLine() ?: break

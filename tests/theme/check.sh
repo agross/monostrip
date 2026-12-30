@@ -10,8 +10,9 @@ if [[ ! -d "$bt" ]]; then bt="$sdk/build-tools/android-15"; fi
 platform="$sdk/platforms/android-35/android.jar"
 source ./kotlin.sh
 out=build/theme
+rm -rf "$out/classes" "$out/dex"
 mkdir -p "$out/classes" "$out/dex"
-javac --release 17 -cp "$platform:build/classes:$stdlib" -d "$out/classes" tests/theme/*.java
+compile "$out/classes" "$platform:build/classes" tests/theme/*.kt
 "$bt/d8" --min-api 33 --lib "$platform" --output "$out/dex" \
     build/dex/classes.dex "$out"/classes/de/therightstuff/monostrip/*.class
 "$bt/aapt2" link -I "$platform" --manifest tests/theme/AndroidManifest.xml -o "$out/check.apk" build/res.zip

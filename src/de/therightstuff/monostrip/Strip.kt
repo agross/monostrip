@@ -16,11 +16,11 @@ import android.view.WindowManager.LayoutParams
 
 class Strip : NotificationListenerService() {
     companion object {
-        @JvmField var active: Strip? = null
-        @JvmField var shown = 0
-        @JvmField var stats = "Waiting for notification access"
-        @JvmField var changed: Runnable? = null
-        @JvmField var tintState = ""
+        var active: Strip? = null
+        var shown = 0
+        var stats = "Waiting for notification access"
+        var changed: Runnable? = null
+        var tintState = ""
     }
 
     private lateinit var wm: WindowManager

@@ -15,17 +15,5 @@ stdlib="$kotlin/lib/kotlin-stdlib.jar"
 compile() {
   local out=$1 cp=$2
   shift 2
-  local java=() kt=() file
-  for file in "$@"; do
-    case "$file" in
-      *.java) java+=("$file") ;;
-      *.kt) kt+=("$file") ;;
-    esac
-  done
-  if (( ${#kt[@]} )); then
-    "$kotlin/bin/kotlinc" -jvm-target 17 -cp "$cp" -d "$out" "${kt[@]}" "${java[@]}"
-  fi
-  if (( ${#java[@]} )); then
-    javac --release 17 -cp "$cp:$stdlib:$out" -d "$out" "${java[@]}"
-  fi
+  "$kotlin/bin/kotlinc" -jvm-target 17 -cp "$cp" -d "$out" "$@"
 }

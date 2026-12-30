@@ -20,7 +20,7 @@ class AutoOffset(private val context: Context, private val redraw: Runnable) {
     private var width = 0
     private var generation = 0
     private var layout: BarBounds.Layout? = null
-    @JvmField var status = "Waiting for status bar"
+    var status = "Waiting for status bar"
 
     private val settings = object : ContentObserver(main) {
         override fun onChange(selfChange: Boolean) = invalidate(false)
@@ -51,7 +51,7 @@ class AutoOffset(private val context: Context, private val redraw: Runnable) {
     }
 
     companion object {
-        @JvmStatic fun granted(c: Context) =
+        fun granted(c: Context) =
             c.checkSelfPermission("android.permission.DUMP") == PackageManager.PERMISSION_GRANTED &&
             c.checkSelfPermission("android.permission.PACKAGE_USAGE_STATS") == PackageManager.PERMISSION_GRANTED
     }

@@ -6,14 +6,14 @@ import java.util.regex.*
 
 // Only retain geometry from the two left-hand SystemUI containers.
 object BarBounds {
-    @JvmRecord data class Edge(val right: Int, val limit: Int)
-    @JvmRecord data class Layout(val unlocked: Edge?, val locked: Edge?)
+    data class Edge(val right: Int, val limit: Int)
+    data class Layout(val unlocked: Edge?, val locked: Edge?)
     private data class Parent(val indent: Int, val x: Int, val visible: Boolean)
     private val VIEW = Pattern.compile(
         "^( +)[\\w.$]+\\{\\w+ ([VIG])\\S* \\S+ (\\d+),-?\\d+-(\\d+),-?\\d+ ")
     private val ID = Pattern.compile(" app:id/(\\w+) ")
 
-    @JvmStatic fun read(input: BufferedReader, width: Int): Layout {
+    fun read(input: BufferedReader, width: Int): Layout {
         var unlocked: Edge? = null
         var locked: Edge? = null
         val parents = ArrayDeque<Parent>()
@@ -28,11 +28,11 @@ object BarBounds {
             val view = VIEW.matcher(line)
             if (!view.find()) continue
             val indent = view.end(1)
-            while (parents.isNotEmpty() && parents.peek().indent >= indent) parents.pop()
+            while (parents.isNotEmpty() && parents.first.indent >= indent) parents.pop()
             val id = ID.matcher(line)
             val name = if (id.find()) id.group(1) else ""
-            val x = view.group(3).toInt()
-            val end = view.group(4).toInt()
+            val x = view.group(3)!!.toInt()
+            val end = view.group(4)!!.toInt()
             var visible = view.group(2) == "V" && " alpha=0.0 " !in line
             if (name == "status_bar_start_side_container" || name == "keyguard_status_bar_contents") {
                 parents.clear()

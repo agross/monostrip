@@ -6,9 +6,9 @@ object LockPlacement {
 
     // Transparent auto placement starts at the first icon box. Manual and pill
     // layouts retain their padded cells so existing offsets keep their meaning.
-    @JvmRecord data class Row(val padding: Int, val cell: Int, val spacing: Int) {
+    data class Row(val padding: Int, val cell: Int, val spacing: Int) {
         companion object {
-            @JvmStatic fun create(automatic: Boolean, pill: Boolean, padding: Int, size: Int, stride: Int) =
+            fun create(automatic: Boolean, pill: Boolean, padding: Int, size: Int, stride: Int) =
                 if (automatic && !pill) Row(0, size, stride - size) else Row(padding, stride, 0)
         }
 

@@ -7,7 +7,7 @@ import rikka.shizuku.Shizuku
 
 class ShizukuEvents(private val context: Context, private val tint: java.util.function.Consumer<Boolean>) : ServiceConnection {
     companion object {
-        @JvmField var status = "Waiting for Shizuku"
+        var status = "Waiting for Shizuku"
     }
 
     private val main = Handler(Looper.getMainLooper())

@@ -31,7 +31,9 @@ fi
 source ./kotlin.sh
 classpath="$jarpath"
 for lib in "$libs"/*.jar; do classpath+=":$lib"; done
-compile build/classes "$classpath" build/generated/de/therightstuff/monostrip/R.java src/de/therightstuff/monostrip/*
+resources=build/generated/de/therightstuff/monostrip/R.java
+compile build/classes "$classpath" "$resources" src/de/therightstuff/monostrip/*.kt
+javac --release 17 -d build/classes "$resources"
 "$bt/d8" --min-api 33 --lib "$jarpath" --output build/dex "$stdlib" "$libs"/*.jar build/classes/de/therightstuff/monostrip/*.class
 (cd build/dex && zip -q ../base.apk classes.dex)
 "$bt/zipalign" -f -p 4 build/base.apk build/aligned.apk

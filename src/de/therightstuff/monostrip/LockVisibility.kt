@@ -8,16 +8,16 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.StatusBarNotification
 
-class LockVisibility(@JvmField val enabled: Boolean, val allowPrivate: Boolean, val allowSilent: Boolean) {
+class LockVisibility(val enabled: Boolean, val allowPrivate: Boolean, val allowSilent: Boolean) {
     enum class Result { HIDE, REDACT, SHOW }
 
     companion object {
         const val SHOW = "lock_screen_show_notifications"
         const val PRIVATE = "lock_screen_allow_private_notifications"
         const val SILENT = "lock_screen_show_silent_notifications"
-        @JvmField val KEYS = arrayOf(SHOW, PRIVATE, SILENT)
+        val KEYS = arrayOf(SHOW, PRIVATE, SILENT)
 
-        @JvmStatic fun read(context: Context): LockVisibility {
+        fun read(context: Context): LockVisibility {
             val hidden = LockVisibility(false, false, false)
             return try {
                 val settings = context.contentResolver

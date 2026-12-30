@@ -55,7 +55,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Install Android API for Java replay
+      - name: Install Android API for Kotlin replay
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35"'
       - name: Check state models
         run: ./docs/tla/check.sh

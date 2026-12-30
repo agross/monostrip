@@ -9,7 +9,7 @@ import java.util.function.Consumer
 
 class TintEvents(private val context: Context, private val tint: Consumer<Boolean>) {
     companion object {
-        @JvmField var status = "Start log access to follow SystemUI"
+        var status = "Start log access to follow SystemUI"
     }
 
     private val main = Handler(Looper.getMainLooper())

@@ -21,5 +21,6 @@ for cfg in *.cfg; do
 done
 cd ../..
 source ./kotlin.sh
-compile build/tla "$android" docs/tla/Replay.java src/de/therightstuff/monostrip/LockVisibility.kt
-java -cp "build/tla:$android:$stdlib" de.therightstuff.monostrip.Replay build/tla/policy.dump
+rm -rf build/tla/classes
+compile build/tla/classes "$android" docs/tla/Replay.kt src/de/therightstuff/monostrip/LockVisibility.kt
+java -cp "build/tla/classes:$android:$stdlib" de.therightstuff.monostrip.Replay build/tla/policy.dump

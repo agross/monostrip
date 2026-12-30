@@ -31,11 +31,11 @@ open class Main : Activity() {
     lateinit var intervalLabel: TextView
     lateinit var quickAction: Button
     lateinit var intervalBar: SeekBar
-    @JvmField var primary = 0
-    @JvmField var onPrimary = 0
-    @JvmField var muted = 0
-    @JvmField var ink = 0
-    @JvmField var surface = 0
+    var primary = 0
+    var onPrimary = 0
+    var muted = 0
+    var ink = 0
+    var surface = 0
     private val SEMIBOLD = Typeface.create(Typeface.DEFAULT, 600, false)
 
     private fun dp(n: Int): Int {

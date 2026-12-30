@@ -7,7 +7,7 @@ import android.view.accessibility.AccessibilityEvent
 /** Supplies a window token only. Notification data stays in Strip. */
 class LockOverlay : AccessibilityService() {
     companion object {
-        @JvmField var connected: LockOverlay? = null
+        var connected: LockOverlay? = null
     }
 
     override fun onServiceConnected() {
