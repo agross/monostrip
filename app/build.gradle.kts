@@ -31,6 +31,12 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "r8.pro")
         }
+        for (variant in listOf("overlay", "publisher")) {
+            create(variant) {
+                initWith(getByName("debug"))
+                applicationIdSuffix = ".$variant"
+            }
+        }
         create("theme") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".themetest"

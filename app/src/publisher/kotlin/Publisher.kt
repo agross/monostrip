@@ -1,0 +1,57 @@
+package de.therightstuff.monostrip
+
+import android.app.*
+import android.content.*
+import android.graphics.*
+import android.graphics.drawable.Icon
+import android.view.MotionEvent
+
+class TouchActivity : Activity() {
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.action == MotionEvent.ACTION_UP) publish(this, "update")
+        return true
+    }
+}
+
+class Publisher : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        publish(context, requireNotNull(intent.action))
+        resultCode = Activity.RESULT_OK
+    }
+}
+
+private fun publish(context: Context, mode: String) {
+    val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
+    if (mode == "clear") return manager.cancelAll()
+    val quiet = mode == "ambient"
+    val channel = if (quiet) "ambient" else "visible"
+    val importance = if (quiet) NotificationManager.IMPORTANCE_MIN else NotificationManager.IMPORTANCE_DEFAULT
+    manager.createNotificationChannel(NotificationChannel(channel, channel, importance).apply {
+        setSound(null, null)
+    })
+
+    fun icon(vertical: Boolean): Icon {
+        val bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        if (vertical) canvas.rotate(90f, 24f, 24f)
+        canvas.drawRect(2f, 18f, 46f, 30f, Paint().apply { color = Color.WHITE })
+        return Icon.createWithBitmap(bitmap)
+    }
+
+    val builder = Notification.Builder(context, channel)
+        .setContentTitle("Synthetic").setSmallIcon(icon(mode == "update"))
+        .setVisibility(Notification.VISIBILITY_PUBLIC)
+    when (mode) {
+        "group" -> builder.setGroup("group").setGroupSummary(true)
+        "child" -> builder.setGroup("group")
+        "private" -> builder.setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(Notification.Builder(context, channel).setSmallIcon(icon(true)).build())
+        "secret" -> builder.setVisibility(Notification.VISIBILITY_SECRET)
+        "fallback" -> builder.addExtras(android.os.Bundle().apply {
+            putParcelable("oplus_small_icon", Icon.createWithContentUri("content://invalid/icon"))
+        })
+        "post", "update", "ambient" -> Unit
+        else -> error("Unknown fixture")
+    }
+    manager.notify(if (mode == "child") 2 else 1, builder.build())
+}
