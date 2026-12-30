@@ -1,0 +1,378 @@
+package de.therightstuff.monostrip
+
+import android.app.*
+import android.content.*
+import android.content.res.Configuration
+import android.graphics.*
+import android.graphics.drawable.*
+import android.os.*
+import android.provider.Settings
+import android.service.notification.*
+import android.view.*
+import android.widget.*
+import java.util.*
+
+import android.view.WindowManager.LayoutParams
+
+class Strip : NotificationListenerService() {
+    companion object {
+        @JvmField var active: Strip? = null
+        @JvmField var shown = 0
+        @JvmField var stats = "Waiting for notification access"
+        @JvmField var changed: Runnable? = null
+        @JvmField var tintState = ""
+    }
+
+    private lateinit var wm: WindowManager
+    private var lockHost: LockOverlay? = null
+    private var row: LinearLayout? = null
+    private val handler = Handler(Looper.getMainLooper())
+    lateinit var events: TintEvents
+    lateinit var shizuku: ShizukuEvents
+    lateinit var polling: Polling
+    lateinit var offsets: AutoOffset
+    private var lastLocked: Boolean? = null
+    private var source = ""
+    private var currentDark: Boolean? = null
+    private var wakeStarted = 0L
+    private lateinit var power: PowerManager
+    private lateinit var keyguard: KeyguardManager
+    private val unlockCheck = Runnable { checkUnlock() }
+    private val render = Runnable { refresh() }
+
+    fun overlayChanged() {
+        if (lockHost != null && lockHost !== LockOverlay.connected) hide()
+        schedule()
+    }
+
+    private fun onTint(dark: Boolean?) {
+        val state = when (dark) {
+            null -> "Auto unavailable · using manual color"
+            true -> "Automatic · black"
+            false -> "Automatic · white"
+        }
+        if (state == tintState) return
+        tintState = state
+        currentDark = dark
+        val black = dark ?: getSharedPreferences("strip", 0).getBoolean("dark", false)
+        row?.let {
+            for (i in 0 until it.childCount)
+                (it.getChildAt(i) as ImageView).setColorFilter(if (black) Color.BLACK else Color.WHITE, PorterDuff.Mode.SRC_IN)
+        }
+        changed?.run()
+    }
+
+    private val lockSettings = object : android.database.ContentObserver(handler) {
+        override fun onChange(selfChange: Boolean) {
+            if (active === this@Strip && keyguard.isKeyguardLocked) {
+                handler.removeCallbacks(render)
+                refresh()
+            }
+        }
+    }
+
+    private fun checkUnlock() {
+        if (active !== this || !power.isInteractive) return
+        if (keyguard.isKeyguardLocked) return waitForUnlock()
+        handler.removeCallbacks(render)
+        refresh()
+    }
+
+    private fun waitForUnlock() {
+        if (!handler.hasCallbacks(unlockCheck)) {
+            val elapsed = SystemClock.uptimeMillis() - wakeStarted
+            handler.postDelayed(unlockCheck, WakeCheck.nextDelay(elapsed))
+        }
+    }
+
+    private val screen = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            if (active !== this@Strip) return
+            handler.removeCallbacks(unlockCheck)
+            handler.removeCallbacks(render)
+            if (i.action == Intent.ACTION_SCREEN_OFF && !power.isInteractive) {
+                hide()
+                offsets.setEnabled(false, resources.displayMetrics.widthPixels)
+                return report("Strip paused")
+            }
+            wakeStarted = SystemClock.uptimeMillis()
+            refresh()
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        events = TintEvents(this, ::onTint)
+        shizuku = ShizukuEvents(this, ::onTint)
+        polling = Polling(this, ::onTint)
+        offsets = AutoOffset(this, ::schedule)
+        wm = requireNotNull(getSystemService(WindowManager::class.java))
+        power = requireNotNull(getSystemService(PowerManager::class.java))
+        keyguard = requireNotNull(getSystemService(KeyguardManager::class.java))
+        for (key in LockVisibility.KEYS)
+            contentResolver.registerContentObserver(Settings.Secure.getUriFor(key), false, lockSettings)
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        filter.addAction(Intent.ACTION_SCREEN_ON)
+        filter.addAction(Intent.ACTION_USER_PRESENT)
+        registerReceiver(screen, filter, RECEIVER_NOT_EXPORTED)
+    }
+
+    override fun onListenerConnected() {
+        active = this
+        schedule()
+    }
+
+    override fun onListenerDisconnected() = stop()
+
+    override fun onDestroy() {
+        contentResolver.unregisterContentObserver(lockSettings)
+        unregisterReceiver(screen)
+        stop()
+        events.close()
+        shizuku.close()
+        polling.close()
+        offsets.close()
+        super.onDestroy()
+    }
+
+    private fun stop() {
+        offsets.setEnabled(false, 0)
+        handler.removeCallbacks(unlockCheck)
+        handler.removeCallbacks(render)
+        source = ""
+        currentDark = null
+        tintState = ""
+        events.setEnabled(false)
+        shizuku.setEnabled(false)
+        hide()
+        if (active === this) {
+            active = null
+            report("Listener disconnected")
+        }
+    }
+
+    override fun onConfigurationChanged(c: Configuration) {
+        super.onConfigurationChanged(c)
+        offsets.invalidate(true)
+        schedule()
+    }
+
+    override fun onNotificationPosted(n: StatusBarNotification) = schedule()
+    override fun onNotificationRemoved(n: StatusBarNotification) = schedule()
+    override fun onNotificationRankingUpdate(m: RankingMap) = schedule()
+    override fun onSilentStatusBarIconsVisibilityChanged(hideSilent: Boolean) = schedule()
+
+    fun schedule() {
+        // Coalesce bursts without postponing the first pending frame.
+        if (!handler.hasCallbacks(render)) handler.postDelayed(render, 80)
+    }
+
+    fun stopLogs() {
+        events.close()
+        currentDark = null
+        tintState = ""
+        schedule()
+    }
+
+    private fun report(s: String, count: Int = 0) {
+        stats = s
+        shown = count
+        changed?.run()
+    }
+
+    private fun hide() {
+        polling.stop()
+        row?.let {
+            try { wm.removeViewImmediate(it) }
+            catch (_: IllegalArgumentException) { /* Service already unbound. */ }
+            row = null
+        }
+        lockHost = null
+        wm = requireNotNull(getSystemService(WindowManager::class.java))
+    }
+
+    private fun unavailable(reason: String) {
+        hide()
+        report(reason)
+    }
+
+    private fun dp(n: Int) = Math.round(n * resources.displayMetrics.density)
+
+    private fun load(icon: Icon?): Drawable? {
+        if (icon == null || icon.type == Icon.TYPE_URI || icon.type == Icon.TYPE_URI_ADAPTIVE_BITMAP) return null
+        return try { icon.loadDrawable(this)?.mutate() } catch (_: RuntimeException) { null }
+    }
+
+    private fun isOwnNotification(item: StatusBarNotification): Boolean {
+        if (packageName == item.packageName) return true
+        // Android posts the overlay warning on behalf of this app.
+        val alert = "com.android.server.wm.AlertWindowNotification - $packageName"
+        return item.packageName == "android" && (alert == item.tag || alert == item.notification.channelId)
+    }
+
+    private fun refresh() {
+        if (active !== this) return
+        val p = getSharedPreferences("strip", 0)
+        val listen = p.getBoolean("enabled", true) && p.getBoolean("auto", true) &&
+            !p.getBoolean("pill", true) && Settings.canDrawOverlays(this)
+        val next = if (listen) p.getString("source", "logs") ?: "logs" else ""
+        if (next != source) {
+            polling.stop()
+            events.setEnabled(false)
+            shizuku.setEnabled(false)
+            currentDark = null
+            tintState = ""
+            source = next
+            events.setEnabled(source == "logs")
+            shizuku.setEnabled(source == "shizuku")
+        }
+        if (!p.getBoolean("enabled", true) || !Settings.canDrawOverlays(this) || !power.isInteractive ||
+            resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT) {
+            handler.removeCallbacks(unlockCheck)
+            offsets.setEnabled(false, resources.displayMetrics.widthPixels)
+            return unavailable("Strip paused")
+        }
+        val locked = keyguard.isKeyguardLocked
+        val metrics = wm.currentWindowMetrics
+        val width = metrics.bounds.width()
+        val y = dp(p.getInt("y", 44))
+        val inside = y < metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
+        val automatic = p.getBoolean("autoOffset", true) && inside && AutoOffset.granted(this)
+        offsets.setEnabled(automatic, width)
+        if (lastLocked != null && lastLocked != locked) offsets.invalidate(false)
+        lastLocked = locked
+        val edge = offsets.edge(locked)
+        val left = when {
+            edge != null -> edge.right + dp(p.getInt("offsetGap", 0))
+            locked -> dp(p.getInt("lockX", LockPlacement.DEFAULT_X_DP))
+            else -> dp(p.getInt("x", 14))
+        }
+        offsets.status = when {
+            !inside -> "Below the status bar · manual offsets"
+            edge == null -> "Using manual offsets until bounds are available"
+            else -> (if (locked) "Lock screen" else "Status bar") +
+                " · ${Math.round(left / resources.displayMetrics.density)} dp from left"
+        }
+        // Never attach an unfiltered row to the accessibility window.
+        val target = if (locked) LockOverlay.connected else null
+        if (target !== lockHost) hide()
+        val lock = if (locked) LockVisibility.read(this) else null
+        if (lock != null) {
+            waitForUnlock()
+            if (target == null) return unavailable("Lock screen overlay off")
+            if (!lock.enabled) return unavailable("Lock screen notifications disabled")
+        } else handler.removeCallbacks(unlockCheck)
+        val all = try { activeNotifications } catch (_: RuntimeException) { null }
+            ?: return unavailable("Waiting for notifications")
+        val icons = ArrayList<Drawable>()
+        val seen = HashSet<String>()
+        val rankings = currentRanking
+        val rank = Ranking()
+        val hideSilent = requireNotNull(getSystemService(NotificationManager::class.java)).shouldHideSilentStatusBarIcons()
+        var saved = 0
+        var loaded = 0
+        var eligible = 0
+        for (item in all) {
+            if (isOwnNotification(item)) continue
+            val ranked = rankings?.getRanking(item.key, rank) == true
+            if (ranked) {
+                if (rank.isSuspended || rank.isAmbient) continue
+                if (rank.suppressedVisualEffects and NotificationManager.Policy.SUPPRESSED_EFFECT_STATUS_BAR != 0) continue
+                if (hideSilent && rank.importance < NotificationManager.IMPORTANCE_DEFAULT) continue
+            }
+            val decision = lock?.forItem(item, if (ranked) rank else null) ?: LockVisibility.Result.SHOW
+            if (decision == LockVisibility.Result.HIDE) continue
+            eligible++
+            val n = item.notification
+            val key = "${item.userId}/${item.packageName}"
+            if (decision == LockVisibility.Result.REDACT) {
+                // Dynamic icons can reveal private information. Never load the private original.
+                val safe = load(n.publicVersion?.smallIcon) ?: getDrawable(android.R.drawable.ic_lock_lock)
+                if (safe != null && seen.add(key)) icons.add(safe.mutate())
+                continue
+            }
+            var d: Drawable? = null
+            try {
+                val original = n.extras.getParcelable("oplus_small_icon", Icon::class.java)
+                if (original != null) {
+                    saved++
+                    d = load(original)
+                    if (d != null) loaded++
+                }
+                if (d == null && !p.getBoolean("originals", false)) d = load(n.smallIcon)
+            } catch (_: RuntimeException) { continue }
+            if (d != null && seen.add(key)) icons.add(d)
+        }
+        var count = minOf(icons.size, p.getInt("count", 4))
+        val size = p.getInt("size", 16)
+        val pill = p.getBoolean("pill", true)
+        val geometry = LockPlacement.Row.create(edge != null, pill, dp(5), dp(size), dp(size + 4))
+        if (locked || edge != null) {
+            var end = edge?.limit ?: width
+            val camera = metrics.windowInsets.displayCutout?.boundingRectTop
+            if (camera != null && !camera.isEmpty && y < camera.bottom && left < camera.right)
+                end = minOf(end, camera.left - dp(4))
+            // Drop excess icons rather than moving the strip back over the carrier.
+            count = geometry.fit(count, left, end)
+            if (count == 0 && icons.isNotEmpty()) return unavailable("No room at this offset")
+        }
+        val status = "$eligible eligible  ·  $saved saved  ·  $loaded recovered"
+        if (count == 0) return unavailable("$status\nNo matching icons")
+        if (locked != keyguard.isKeyguardLocked || !power.isInteractive) {
+            hide()
+            return schedule()
+        }
+        val strip = row ?: run {
+            lockHost = target
+            val host = target ?: this
+            wm = host.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            LinearLayout(host).also {
+                row = it
+                it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            }
+        }
+        strip.removeAllViews()
+        val auto = p.getBoolean("auto", true)
+        val follow = auto && !pill
+        if (!follow) {
+            currentDark = null
+            tintState = if (!auto) "Manual" else "Automatic · white on dark background"
+        }
+        if (follow && currentDark == null) tintState = "Using manual color until an update arrives"
+        val black = if (auto && pill) false else currentDark ?: p.getBoolean("dark", false)
+        strip.background = GradientDrawable().apply {
+            setColor(if (pill) 0xEB121918.toInt() else Color.TRANSPARENT)
+            cornerRadius = dp(24).toFloat()
+        }
+        strip.setPadding(geometry.padding, dp(3), geometry.padding, dp(3))
+        for (i in 0 until count) {
+            val v = ImageView(this)
+            v.setImageDrawable(icons[i])
+            v.setColorFilter(if (black) Color.BLACK else Color.WHITE, PorterDuff.Mode.SRC_IN)
+            v.scaleType = ImageView.ScaleType.FIT_CENTER
+            val cell = LinearLayout.LayoutParams(geometry.cell, dp(size))
+            if (i > 0) cell.marginStart = geometry.spacing
+            strip.addView(v, cell)
+        }
+        val flags = LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCHABLE or
+            LayoutParams.FLAG_LAYOUT_IN_SCREEN or LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        val type = if (locked) LayoutParams.TYPE_ACCESSIBILITY_OVERLAY else LayoutParams.TYPE_APPLICATION_OVERLAY
+        val lp = LayoutParams(-2, -2, type, flags, PixelFormat.TRANSLUCENT)
+        lp.gravity = Gravity.TOP or Gravity.LEFT
+        lp.setFitInsetsTypes(0)
+        lp.layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        lp.x = if (locked || edge != null) left else minOf(left, maxOf(0, width - geometry.width(count)))
+        lp.y = y
+        lp.alpha = minOf(0.8f, requireNotNull(getSystemService(android.hardware.input.InputManager::class.java))
+            .maximumObscuringOpacityForTouch)
+        lp.title = if (locked) "MonoStripLock" else "MonoStrip"
+        try {
+            if (strip.isAttachedToWindow) wm.updateViewLayout(strip, lp) else wm.addView(strip, lp)
+            if (locked) polling.stop()
+            else if (source == "poll") polling.start(lp.x + geometry.width(count) / 2, Polling.interval(p))
+            report(status, count)
+        } catch (e: RuntimeException) {
+            unavailable("Overlay unavailable · ${e.javaClass.simpleName}")
+        }
+    }
+}
