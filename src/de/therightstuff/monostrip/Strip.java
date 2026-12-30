@@ -14,6 +14,7 @@ import java.util.*;
 
 public class Strip extends NotificationListenerService {
     static Strip active;
+    static int shown;
     static String stats = "Waiting for notification access";
     static Runnable changed;
     private WindowManager wm;
@@ -126,7 +127,12 @@ public class Strip extends NotificationListenerService {
         tintState="";
         schedule();
     }
-    private void report(String s) { stats = s; if (changed != null) changed.run(); }
+    private void report(String s) { report(s,0); }
+    private void report(String s,int count) {
+        stats = s;
+        shown = count;
+        if (changed != null) changed.run();
+    }
     private void hide() {
         polling.stop();
 
@@ -286,7 +292,7 @@ public class Strip extends NotificationListenerService {
             if (row.isAttachedToWindow()) wm.updateViewLayout(row,lp); else wm.addView(row,lp);
             if (locked) polling.stop();
             else if (source.equals("poll")) polling.start(lp.x + dp(5) + count*dp(size+4)/2, Polling.interval(p));
-            report(status+"\n"+count+" shown  ·  One icon per app");
+            report(status,count);
         } catch (RuntimeException e) { hide(); report("Overlay unavailable · "+e.getClass().getSimpleName()); }
     }
 }

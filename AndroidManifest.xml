@@ -6,7 +6,7 @@
  <uses-permission android:name="android.permission.DUMP"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <queries><package android:name="com.android.systemui"/><package android:name="moe.shizuku.privileged.api"/><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
- <application android:label="MonoStrip" android:icon="@drawable/mark" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+ <application android:label="MonoStrip" android:icon="@drawable/mark" android:allowBackup="false" android:theme="@style/MonoStripTheme">
   <meta-data android:name="moe.shizuku.client.V3_SUPPORT" android:value="true"/>
   <provider android:name="rikka.shizuku.ShizukuProvider" android:authorities="de.therightstuff.monostrip.shizuku" android:enabled="true" android:exported="true" android:multiprocess="false" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
   <activity android:name=".Main" android:exported="true">

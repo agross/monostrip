@@ -9,6 +9,10 @@ Open MonoStrip and enable notification access and display over other apps if pro
 - **Recovered icons only** excludes notifications without a usable original Oplus icon. Otherwise the app falls back to the standard small icon. Counters refer to notifications before grouping by app. The strip tints the alpha mask, so opaque app icons can appear as solid shapes.
 - **Show strip** hides the overlay without revoking access. Uninstall MonoStrip to remove its access. Portrait only. Android may hide overlays on sensitive screens. Position is manual. Native icons are still drawn by SystemUI.
 
+## Appearance
+
+Settings follow Android’s light or dark mode and system accent. The summary shows how many icons are on screen. Settings are grouped by status bar, lock screen, placement and icon color. The **Dark background** switch applies only to the strip. Use **Test light / dark status bar** to flip the status bar contrast, then tap it again to return to the system appearance.
+
 ## Lock screen
 
 Version 0.12 adds an optional accessibility overlay for the awake lock screen. In MonoStrip, tap **Open accessibility settings** and choose **Downloaded apps → MonoStrip lock screen**. The service is optional. **Disable lock screen overlay** turns it off without changing other accessibility services. When disconnected, the lock screen strip stays hidden.
@@ -69,6 +73,7 @@ The Oplus window service has a multicast system bar appearance listener. [The re
 The GitHub repository is named monostrip. The Android app is MonoStrip, package `de.therightstuff.monostrip`.
 
 - Run `./test.sh` to build the APK and execute the JVM tests.
+- After building, run `./tests/theme/check.sh` with one unlocked Android 13+ device or emulator connected. It installs and removes a separate test app to check light and dark modes without changing device preferences.
 - Use the Node version in `.node-version`, then run `npm ci` and `npm run validate:openspec` to check the [behavior specifications](openspec/specs/).
 - Run `./docs/tla/check.sh` for [TLA+ model checking and Java replay](docs/tla/README.md).
 

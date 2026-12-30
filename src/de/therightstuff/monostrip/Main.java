@@ -2,6 +2,7 @@ package de.therightstuff.monostrip;
 
 import android.app.*;
 import android.content.*;
+import android.content.res.ColorStateList;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.net.Uri;
@@ -12,16 +13,60 @@ import android.widget.*;
 
 public class Main extends Activity {
     SharedPreferences p;
-    LinearLayout body;
-    TextView stats, tintLabel;
+    LinearLayout page, body;
+    TextView summary, stats, tintLabel;
     Button listener,overlay,sourceAction,lockButton;
     TextView lockInfo;
     Switch autoSwitch;
     TextView sourceHelp, readerStatus, intervalLabel;
     Button quickAction;
     SeekBar intervalBar;
-    final int mint=0xFF99EAD4, muted=0xFFABBCB8, white=0xFFF2F7F6;
+    int primary, onPrimary, muted, ink, surface;
+    static final Typeface SEMIBOLD = Typeface.create(Typeface.DEFAULT,600,false);
     int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
+    GradientDrawable rounded(int color,int radius) {
+        GradientDrawable shape=new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(radius));
+        return shape;
+    }
+    LinearLayout column() {
+        LinearLayout layout=new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        return layout;
+    }
+    void group(String title) {
+        body=page;
+        TextView caption=text(title,12,muted);
+        caption.setAccessibilityHeading(true);
+        caption.setTypeface(Typeface.DEFAULT_BOLD);
+        caption.setLetterSpacing(0.08f);
+        caption.setPadding(dp(2),dp(18),0,dp(6));
+        body=column();
+        body.setPadding(dp(14),dp(6),dp(14),dp(6));
+        body.setBackground(rounded(getColor(R.color.surface_container),20));
+        page.addView(body,-1,-2);
+    }
+    void overview() {
+        int foreground=getColor(R.color.on_primary_container);
+        LinearLayout panel=new LinearLayout(this);
+        panel.setGravity(Gravity.CENTER_VERTICAL);
+        panel.setBackground(rounded(getColor(R.color.primary_container),24));
+        panel.setPadding(dp(20),dp(16),dp(20),dp(16));
+        page.addView(panel,-1,-2);
+        body=column();
+        panel.addView(body,new LinearLayout.LayoutParams(0,-2,1));
+        TextView tag=text("NOTIFICATION ICONS",11,foreground);
+        tag.setLetterSpacing(0.09f);
+        tag.setTypeface(Typeface.DEFAULT_BOLD);
+        summary=text("",23,foreground);
+        summary.setTypeface(Typeface.DEFAULT_BOLD);
+        stats=text("",14,foreground);
+        stats.setPadding(0,0,dp(8),dp(4));
+        ImageView badge=new ImageView(this);
+        badge.setImageResource(R.drawable.strip_badge);
+        panel.addView(badge,dp(64),dp(64));
+    }
     TextView text(String s,int size,int color) {
         TextView t = new TextView(this);
         t.setText(s); t.setTextSize(size); t.setTextColor(color); t.setPadding(0,dp(6),0,dp(6));
@@ -29,30 +74,56 @@ public class Main extends Activity {
     }
     Button button(String s,Runnable action) {
         Button b = new Button(this); b.setText(s); b.setAllCaps(false);
-        b.setTextColor(mint); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF213432));
-        b.setOnClickListener(v->action.run()); body.addView(b,-1,dp(52)); return b;
+        b.setTextColor(onPrimary);
+        b.setBackgroundTintList(null);
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf((onPrimary & 0x00ffffff) | 0x33000000),
+            rounded(primary,100),null));
+        b.setMinHeight(dp(50));
+        b.setPadding(dp(16),dp(10),dp(16),dp(10));
+        b.setStateListAnimator(null);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+        params.setMargins(0,dp(5),0,dp(5));
+        b.setOnClickListener(v->action.run()); body.addView(b,params); return b;
     }
     void toggle(String key,String label,boolean def) {
-        Switch s = new Switch(this); s.setText(label); s.setTextSize(16); s.setTextColor(white);
+        Switch s = new Switch(this); s.setText(label); s.setTextSize(16); s.setTextColor(ink);
+        s.setTypeface(SEMIBOLD);
+        s.setSwitchPadding(dp(10));
+        s.setMinHeight(dp(60));
         if (key.equals("auto")) autoSwitch=s;
         s.setChecked(p.getBoolean(key,def));
         s.setOnCheckedChangeListener((v,on)->{p.edit().putBoolean(key,on).apply(); update();});
-        body.addView(s,-1,dp(46));
+        body.addView(s,-1,-2);
     }
     void slider(String key,String title,int min,int max,int def) {
-        TextView t=text("",15,white);
-        SeekBar bar=new SeekBar(this); bar.setMin(min); bar.setMax(max);
+        LinearLayout row=new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        body.addView(row,-1,-2);
+        TextView label=new TextView(this);
+        label.setText(title);
+        label.setTextSize(16);
+        label.setTextColor(ink);
+        label.setTypeface(SEMIBOLD);
+        row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+        TextView value=new TextView(this);
+        value.setTextColor(primary);
+        value.setTypeface(Typeface.DEFAULT_BOLD);
+        row.addView(value);
+        String unit=key.equals("count")?"":" dp";
+        SeekBar bar=new SeekBar(this); bar.setContentDescription(title); bar.setMin(min); bar.setMax(max);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar b,int v,boolean user) {
-                t.setText(title+"    "+v+(key.equals("count")?"":" dp"));
+                value.setText(v+unit);
+                b.setStateDescription(v+unit);
                 if (user) { p.edit().putInt(key,v).apply(); update(); }
             }
             public void onStartTrackingTouch(SeekBar b){}
             public void onStopTrackingTouch(SeekBar b){}
         });
         bar.setProgress(p.getInt(key,def));
-        t.setText(title+"    "+bar.getProgress()+(key.equals("count")?"":" dp"));
-        body.addView(bar,-1,dp(36));
+        value.setText(bar.getProgress()+unit);
+        bar.setStateDescription(value.getText());
+        body.addView(bar,-1,dp(48));
     }
     void update() { if (Strip.active!=null) Strip.active.schedule(); }
     void chooseSource() {
@@ -61,10 +132,10 @@ public class Main extends Activity {
         String[] names={"Device logs · READ_LOGS","Shizuku · SystemUI events","Polling · DUMP"};
         for (int i=0;i<keys.length;i++) {
             RadioButton radio=new RadioButton(this);
-            radio.setText(names[i]); radio.setTextColor(white); radio.setTextSize(15);
+            radio.setText(names[i]); radio.setTextColor(ink); radio.setMinHeight(dp(48)); radio.setTextSize(15);
             radio.setId(View.generateViewId());
             radio.setTag(keys[i]);
-            group.addView(radio,-1,dp(43));
+            group.addView(radio,-1,-2);
             if (keys[i].equals(p.getString("source","logs"))) group.check(radio.getId());
         }
         group.setOnCheckedChangeListener((g,id)->{
@@ -75,7 +146,7 @@ public class Main extends Activity {
                 requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},8);
         });
         body.addView(group);
-        intervalLabel=text("",15,white);
+        intervalLabel=text("",15,primary);
         intervalBar=new SeekBar(this);
         intervalBar.setMax((Polling.MAX_MS-Polling.MIN_MS)/Polling.STEP_MS);
         intervalBar.setContentDescription("Polling interval in milliseconds");
@@ -94,7 +165,7 @@ public class Main extends Activity {
         int ms=Polling.interval(p);
         intervalBar.setProgress((ms-Polling.MIN_MS)/Polling.STEP_MS);
         showInterval(ms);
-        body.addView(intervalBar,-1,dp(42));
+        body.addView(intervalBar,-1,dp(48));
         sourceHelp=text("",14,muted);
         sourceAction=button("",this::controlReader);
     }
@@ -128,6 +199,7 @@ public class Main extends Activity {
         boolean l=getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this,Strip.class));
         listener.setVisibility(l?View.GONE:View.VISIBLE);
         overlay.setVisibility(Settings.canDrawOverlays(this)?View.GONE:View.VISIBLE);
+        summary.setText(Strip.shown+" shown");
         stats.setText(Strip.stats);
         boolean connected=LockOverlay.connected!=null;
         lockButton.setText(connected ? "Disable lock screen overlay" : "Open accessibility settings");
@@ -180,33 +252,45 @@ public class Main extends Activity {
     public void onCreate(Bundle b) {
         super.onCreate(b);
         p=getSharedPreferences("strip",0);
+        primary=getColor(R.color.primary);
+        onPrimary=getColor(R.color.on_primary);
+        muted=getColor(R.color.on_surface_variant);
+        ink=getColor(R.color.on_surface);
+        surface=getColor(R.color.surface);
         ScrollView scroll=new ScrollView(this);
-        scroll.setBackgroundColor(0xFF101817);
-        body=new LinearLayout(this); body.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(body);
-        scroll.setOnApplyWindowInsetsListener((v,in)->{
-            Insets i=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
-            body.setPadding(dp(22),i.top+dp(32),dp(22),i.bottom+dp(28)); return in;
-        });
+        scroll.setId(R.id.settings_scroll);
+        scroll.setBackgroundColor(surface);
+        page=column();
+        page.setPadding(dp(18),dp(8),dp(18),dp(28));
+        scroll.addView(page);
         FrameLayout root=new FrameLayout(this);
+        root.setBackgroundColor(surface);
         root.addView(scroll);
         View backdrop=new View(this);
         root.addView(backdrop,-1,0);
         root.setOnApplyWindowInsetsListener((v,in)->{
-            backdrop.getLayoutParams().height=in.getInsets(WindowInsets.Type.statusBars()).top;
+            Insets i=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            scroll.setPadding(i.left,i.top,i.right,i.bottom);
+            backdrop.getLayoutParams().height=i.top;
             backdrop.requestLayout();
-            return in;
+            return WindowInsets.CONSUMED;
         });
         setContentView(root);
-        text("MonoStrip",32,white).setTypeface(Typeface.DEFAULT_BOLD);
-        stats=text("",15,mint); stats.setMinLines(2);
-        readerStatus=text("",16,mint);
+        body=page;
+        TextView heading=text("MonoStrip",28,ink);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        heading.setLetterSpacing(-0.028f);
+        heading.setAccessibilityHeading(true);
+        heading.setPadding(0,dp(8),0,dp(14));
+        overview();
+        group("STATUS BAR");
+        toggle("enabled","Show strip",true);
+        toggle("originals","Recovered icons only",false);
+        readerStatus=text("",14,muted);
         quickAction=button("",this::controlReader);
         listener=button("Allow notification access",()->startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         overlay=button("Allow display over other apps",()->startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()))));
-        toggle("enabled","Show strip",true);
-        toggle("originals","Recovered icons only",false);
-        text("LOCK SCREEN",12,mint).setLetterSpacing(0.12f);
+        group("LOCK SCREEN");
         lockInfo=text("",14,muted);
         slider("lockX","Lock screen · from left",0,320,LockPlacement.DEFAULT_X_DP);
         lockButton=button("",()->{
@@ -214,7 +298,7 @@ public class Main extends Activity {
             if (service!=null) service.disableSelf();
             else startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
         });
-        text("PLACEMENT",12,mint).setLetterSpacing(0.12f);
+        group("PLACEMENT");
         button("Below status bar",()->preset(14,44,true));
         button("Inside status bar",()->preset(101,13,false));
         text("To hide native icons, choose Do not show in the phone’s Status bar settings.",14,muted);
@@ -223,18 +307,20 @@ public class Main extends Activity {
         slider("size","Icon size",10,28,16);
         slider("count","Maximum icons",1,8,4);
         toggle("pill","Dark background",true);
-        text("ICON COLOR",12,mint).setLetterSpacing(0.12f);
+        group("ICON COLOR");
         toggle("auto","Automatic icon color",true);
         chooseSource();
-        tintLabel=text("",14,mint);
+        tintLabel=text("",14,primary);
         toggle("dark","Black icons in manual mode",false);
+        int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+        boolean normalLight=!getResources().getConfiguration().isNightModeActive();
         button("Test light / dark status bar",()->{
             WindowInsetsController c=getWindow().getInsetsController();
-            int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
             boolean light=(c.getSystemBarsAppearance() & mask)==0;
             c.setSystemBarsAppearance(light?mask:0,mask);
-            backdrop.setBackgroundColor(light?Color.WHITE:Color.TRANSPARENT);
-        });
+            backdrop.setBackgroundColor(light==normalLight ? surface : light ? Color.WHITE : Color.BLACK);
+        }).setId(R.id.test_status_bar);
+        body=page;
         text("Portrait only. Lock screen icons follow notification privacy settings. No network access or notification history.",14,muted);
     }
 }
