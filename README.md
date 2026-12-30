@@ -83,7 +83,9 @@ Select **Polling** to adjust the interval from 200 to 5000 ms in 100 ms steps. T
 
 Use JDK 21, Android SDK Platform 35, Build Tools 35.0.0, Bash, curl, shasum, zip and unzip. Set `JAVA_HOME` and `ANDROID_HOME`, then run `./build.sh`. No IDE, Gradle or system Kotlin installation is required.
 
-[The shared tool setup](kotlin.sh) downloads the Kotlin 2.0.21 compiler distribution from JetBrains, caches it under `.sdk/` and verifies its SHA-256 before extraction. It supplies both the compiler and the matching standard library for local builds and CI. The build targets JVM 17, compiles generated `R.java` with javac and packages the standard library with D8. When updating Kotlin, update the release tag and checksum together and check compatibility with Build Tools 35.0.0.
+[The shared tool setup](kotlin.sh) downloads the Kotlin 2.0.21 compiler distribution from JetBrains, caches it under `.sdk/` and verifies its SHA-256 before extraction. It supplies both the compiler and the matching standard library for local builds and CI. The build targets JVM 17, compiles generated `R.java` with javac and uses R8 from Build Tools to shrink and optimize the app and its dependencies without obfuscation. [R8 rules](r8.pro) supplement the generated manifest rules and Shizuku consumer rules. The theme test APK uses D8 on the original classes so its instrumentation can access test-only members.
+
+When updating Kotlin, update the release tag and checksum together and check compatibility with Build Tools 35.0.0.
 
 The script downloads Shizuku API 13.1.5 dependencies from Maven Central, makes a local debug key on first use and verifies the signed MonoStrip.apk. Keep debug.jks to update the same installation. Install with `adb install -r MonoStrip.apk`.
 

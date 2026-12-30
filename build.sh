@@ -3,17 +3,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}"
 export PATH="$JAVA_HOME/bin:$PATH"
-sdk="${ANDROID_HOME:-$PWD/.sdk}"
-bt="$sdk/build-tools/35.0.0"
-if [[ ! -d "$bt" ]]; then bt="$sdk/build-tools/android-15"; fi
-jarpath="$sdk/platforms/android-35/android.jar"
-# renovate: datasource=maven depName=dev.rikka.shizuku:api
-SHIZUKU_VERSION=13.1.5
-libs=".sdk/shizuku/$SHIZUKU_VERSION"
+source ./android.sh
 mkdir -p build/classes build/dex "$libs"
 for name in aidl shared api provider; do
   lib="$libs/$name"
-  if [[ ! -s "$lib.jar" ]]; then
+  if [[ ! -s "$lib.jar" || ! -s "$lib.aar" ]]; then
     curl -fsSL "https://repo.maven.apache.org/maven2/dev/rikka/shizuku/$name/${SHIZUKU_VERSION}/$name-${SHIZUKU_VERSION}.aar" -o "$lib.aar"
     unzip -p "$lib.aar" classes.jar > "$lib.jar"
   fi
@@ -27,14 +21,22 @@ if [[ -n "${RELEASE_RUN:-}" ]]; then
   manifest=build/AndroidManifest.xml
   sed -E "s/android:versionCode=\"[0-9]+\"/android:versionCode=\"$((1000 + RELEASE_RUN))\"/; s/android:versionName=\"[^\"]+\"/android:versionName=\"0.$RELEASE_RUN.0\"/" AndroidManifest.xml > "$manifest"
 fi
-"$bt/aapt2" link --java build/generated -I "$jarpath" --manifest "$manifest" -o build/base.apk build/res.zip
+"$bt/aapt2" link --java build/generated --proguard build/manifest.pro -I "$jarpath" --manifest "$manifest" -o build/base.apk build/res.zip
 source ./kotlin.sh
 classpath="$jarpath"
 for lib in "$libs"/*.jar; do classpath+=":$lib"; done
 resources=build/generated/de/therightstuff/monostrip/R.java
 compile build/classes "$classpath" "$resources" src/de/therightstuff/monostrip/*.kt
 javac --release 17 -d build/classes "$resources"
-"$bt/d8" --min-api 33 --lib "$jarpath" --output build/dex "$stdlib" "$libs"/*.jar build/classes/de/therightstuff/monostrip/*.class
+# Build Tools 35 ships R8 in the D8 jar. Apply the AAR consumer rules too.
+for aar in "$libs"/*.aar; do
+  unzip -p "$aar" proguard.txt
+  echo
+done > build/shizuku.pro
+java -cp "$bt/lib/d8.jar" com.android.tools.r8.R8 --release --min-api 33 \
+  --lib "$jarpath" --lib "$kotlin"/lib/annotations-*.jar \
+  --pg-conf r8.pro --pg-conf build/manifest.pro --pg-conf build/shizuku.pro \
+  --output build/dex "$stdlib" "$libs"/*.jar build/classes/de/therightstuff/monostrip/*.class
 (cd build/dex && zip -q ../base.apk classes.dex)
 "$bt/zipalign" -f -p 4 build/base.apk build/aligned.apk
 if [[ ! -f debug.jks ]]; then

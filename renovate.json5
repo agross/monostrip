@@ -21,7 +21,7 @@
     },
     {
       customType: 'regex',
-      managerFilePatterns: ['/^build\\.sh$/'],
+      managerFilePatterns: ['/^android\\.sh$/'],
       matchStrings: [
         'SHIZUKU_VERSION=(?<currentValue>[0-9.]+)',
       ],
