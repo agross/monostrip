@@ -35,7 +35,7 @@ The strip SHALL be non-interactive, require notification and overlay access, and
 - **THEN** the overlay can still render it without modifying or reposting the notification
 
 ### Requirement: Position the strip from SystemUI bounds
-For automatic inside-bar placement with DUMP and PACKAGE_USAGE_STATS, MonoStrip SHALL use the rightmost visible clock or operator edge in the appropriate SystemUI start container, add the configured 0–24 dp gap (default 4 dp), and fit only whole icons before the camera. It SHALL retain only numeric layout data in memory and refresh on layout-related events or explicit requests without an app polling timer.
+For automatic inside-bar placement with DUMP and PACKAGE_USAGE_STATS, MonoStrip SHALL use the rightmost visible clock or operator edge in the appropriate SystemUI start container, add the configured 0–24 dp gap (default 0 dp), and fit only whole icons before the camera. It SHALL retain only numeric layout data in memory and refresh on layout-related events or explicit requests without an app polling timer.
 
 #### Scenario: Keyguard replaces the clock with a longer carrier
 - **WHEN** the display locks and the carrier ends farther right than the normal clock
@@ -57,3 +57,8 @@ For automatic inside-bar placement with DUMP and PACKAGE_USAGE_STATS, MonoStrip 
 - **WHEN** Android broadcasts a minute change while automatic placement is active and unlocked
 - **THEN** MonoStrip remeasures the status bar without reading the notification shade or discarding the cached carrier bounds
 - **AND** minute changes while locked or asleep do not request a measurement
+
+#### Scenario: Transparent strip begins immediately after the time
+- **WHEN** automatic placement is active, the background is off and the gap is zero
+- **THEN** the first icon box starts at the measured label edge with no outer padding
+- **AND** 4 dp of spacing separates adjacent icon boxes without trailing space

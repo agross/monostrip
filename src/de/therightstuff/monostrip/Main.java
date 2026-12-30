@@ -316,7 +316,7 @@ public class Main extends Activity {
         remeasure=button("Measure again",()->{
             if (Strip.active!=null) Strip.active.offsets.invalidate(false);
         });
-        slider("offsetGap","Extra gap",0,24,4);
+        slider("offsetGap","Extra gap",0,24,0);
         slider("x","Unlocked · manual left",0,320,14);
         slider("y","From top",0,180,44);
         slider("size","Icon size",10,28,16);

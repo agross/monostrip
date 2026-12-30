@@ -198,7 +198,7 @@ public class Strip extends NotificationListenerService {
         lastLocked=locked;
         BarBounds.Edge edge=offsets.edge(locked);
         int left=edge==null ? dp(locked ? p.getInt("lockX",LockPlacement.DEFAULT_X_DP) : p.getInt("x",14))
-            : edge.right()+dp(p.getInt("offsetGap",4));
+            : edge.right()+dp(p.getInt("offsetGap",0));
         offsets.status=!inside ? "Below the status bar · manual offsets" :
             edge==null ? "Using manual offsets until bounds are available" :
             (locked ? "Lock screen" : "Status bar")+" · "+Math.round(left/getResources().getDisplayMetrics().density)+" dp from left";
@@ -249,6 +249,8 @@ public class Strip extends NotificationListenerService {
         }
         int count = Math.min(icons.size(),p.getInt("count",4));
         int size = p.getInt("size",16);
+        boolean pill = p.getBoolean("pill",true);
+        var geometry=LockPlacement.Row.create(edge!=null,pill,dp(5),dp(size),dp(size+4));
         if (locked || edge!=null) {
             int end = edge==null ? width : edge.limit();
             DisplayCutout cutout = metrics.getWindowInsets().getDisplayCutout();
@@ -258,7 +260,7 @@ public class Strip extends NotificationListenerService {
                     end = Math.min(end,camera.left - dp(4));
             }
             // Drop excess icons rather than moving the strip back over the carrier.
-            count = LockPlacement.fit(count,left,end,dp(5),dp(size+4));
+            count = geometry.fit(count,left,end);
             if (count==0 && !icons.isEmpty()) { hide(); report("No room at this offset"); return; }
         }
         String status = eligible+" eligible  ·  "+saved+" saved  ·  "+loaded+" recovered";
@@ -272,7 +274,6 @@ public class Strip extends NotificationListenerService {
             row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         }
         row.removeAllViews();
-        boolean pill = p.getBoolean("pill",true);
         boolean auto = p.getBoolean("auto",true);
         boolean follow = auto && !pill;
         if (!follow) {
@@ -284,13 +285,15 @@ public class Strip extends NotificationListenerService {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(pill ? 0xEB121918 : Color.TRANSPARENT);
         bg.setCornerRadius(dp(24)); row.setBackground(bg);
-        row.setPadding(dp(5),dp(3),dp(5),dp(3));
+        row.setPadding(geometry.padding(),dp(3),geometry.padding(),dp(3));
         for (int i=0;i<count;i++) {
             ImageView v = new ImageView(this);
             v.setImageDrawable(icons.get(i));
             v.setColorFilter(black ? Color.BLACK : Color.WHITE, PorterDuff.Mode.SRC_IN);
             v.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            row.addView(v,dp(size+4),dp(size));
+            LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(geometry.cell(),dp(size));
+            if (i>0) cell.setMarginStart(geometry.spacing());
+            row.addView(v,cell);
         }
         int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
@@ -300,14 +303,14 @@ public class Strip extends NotificationListenerService {
         lp.gravity = Gravity.TOP | Gravity.LEFT;
         lp.setFitInsetsTypes(0);
         lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        lp.x = (locked || edge!=null) ? left : Math.min(left,Math.max(0,width-dp(10+count*(size+4))));
+        lp.x = (locked || edge!=null) ? left : Math.min(left,Math.max(0,width-geometry.width(count)));
         lp.y = y;
         lp.alpha = Math.min(0.8f,getSystemService(android.hardware.input.InputManager.class).getMaximumObscuringOpacityForTouch());
         lp.setTitle(locked ? "MonoStripLock" : "MonoStrip");
         try {
             if (row.isAttachedToWindow()) wm.updateViewLayout(row,lp); else wm.addView(row,lp);
             if (locked) polling.stop();
-            else if (source.equals("poll")) polling.start(lp.x + dp(5) + count*dp(size+4)/2, Polling.interval(p));
+            else if (source.equals("poll")) polling.start(lp.x + geometry.width(count)/2, Polling.interval(p));
             report(status,count);
         } catch (RuntimeException e) { hide(); report("Overlay unavailable · "+e.getClass().getSimpleName()); }
     }
