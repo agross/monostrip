@@ -6,6 +6,13 @@ class LockPlacementTest {
     }
 
     @org.junit.Test
+    fun landscapeDefaults() {
+        check(9, VerticalOffsets.initialLandscape(13))
+        check(44, VerticalOffsets.initialLandscape(44))
+        check(17, VerticalOffsets.initialLandscape(17))
+    }
+
+    @org.junit.Test
     fun landscapeBounds() {
         val row = LockPlacement.Row(5, 20, 0)
         fun place(camera: LockPlacement.Cutout? = null, y: Int = 10, edge: BarBounds.Edge? = null) =

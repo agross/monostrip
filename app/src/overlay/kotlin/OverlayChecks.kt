@@ -150,7 +150,11 @@ class OverlayChecks : Instrumentation() {
     private fun rotations() {
         for ((x, y, pill) in listOf(Triple(101, 13, false), Triple(14, 44, true))) {
             test("rotate ${if (pill) "below" else "inside"} status bar without repost") {
-                configure { putInt("x", x).putInt("y", y).putBoolean("pill", pill) }
+                val landscapeY = if (pill) 52 else 9
+                configure {
+                    putInt("x", x).putInt("y", y).putBoolean("pill", pill)
+                    if (pill) putInt("landscapeY", landscapeY) else remove("landscapeY")
+                }
                 publish("post")
                 await { icon() }
                 for (rotation in listOf(Surface.ROTATION_90, Surface.ROTATION_270, Surface.ROTATION_0)) {
@@ -162,14 +166,16 @@ class OverlayChecks : Instrumentation() {
                         row.getLocationOnScreen(position)
                         val nav = Strip.active!!.getSystemService(WindowManager::class.java)!!
                             .currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
-                        position.contentEquals(intArrayOf(maxOf(dp(x), nav.left), dp(y)))
+                        val top = if (rotation == Surface.ROTATION_0) y else landscapeY
+                        position.contentEquals(intArrayOf(maxOf(dp(x), nav.left), dp(top)))
                     }
                 }
+                check(prefs.getInt("landscapeY", -1) == if (pill) landscapeY else -1)
                 check(prefs.getInt("x", -1) == x && prefs.getInt("y", -1) == y)
                 clear()
             }
         }
-        configure { putBoolean("pill", false) }
+        configure { putBoolean("pill", false).remove("landscapeY") }
     }
 
     private fun lockScreen() {

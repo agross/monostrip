@@ -165,7 +165,12 @@ open class Main : Activity() {
             value.text = "$v$unit"
             bar.stateDescription = value.text
             if (user) {
-                p.edit().putInt(key, v).apply()
+                val edit = p.edit()
+                // Preserve the previous shared offset on the first portrait edit after upgrade.
+                if (key == "y" && !p.contains("landscapeY")) {
+                    edit.putInt("landscapeY", VerticalOffsets.read(p, landscape = true))
+                }
+                edit.putInt(key, v).apply()
                 update()
             }
         }
@@ -385,6 +390,7 @@ open class Main : Activity() {
         p.edit()
             .putInt("x", x)
             .putInt("y", y)
+            .putInt("landscapeY", VerticalOffsets.initialLandscape(y))
             .putInt("size", if (pill) 16 else 14)
             .putInt("count", if (pill) 4 else 3)
             .putBoolean("dark", false)
@@ -462,8 +468,8 @@ open class Main : Activity() {
                 },
             )
         group("PLACEMENT")
-        button("Below status bar") { preset(14, 44, true) }
-        button("Inside status bar") { preset(101, 13, false) }
+        button("Below status bar") { preset(14, VerticalOffsets.BELOW, true) }
+        button("Inside status bar") { preset(101, VerticalOffsets.INSIDE, false) }
         text(
             "To hide native icons, choose Do not show in the phone’s Status bar settings.",
             14,
@@ -475,7 +481,8 @@ open class Main : Activity() {
 
         slider("offsetGap", "Extra gap", 0, 24, 0)
         slider("x", "Unlocked · manual left", 0, 320, 14)
-        slider("y", "From top", 0, 180, 44)
+        slider("y", "Portrait · from top", 0, 180, VerticalOffsets.BELOW)
+        slider("landscapeY", "Landscape · from top", 0, 180, VerticalOffsets.read(p, landscape = true))
         slider("size", "Icon size", 10, 28, 16)
         slider("count", "Maximum icons", 1, 8, 4)
         toggle("pill", "Dark background", true)

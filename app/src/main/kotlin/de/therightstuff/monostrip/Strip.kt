@@ -297,7 +297,8 @@ class Strip : NotificationListenerService() {
         val nav = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
         val bottom = metrics.bounds.height() - nav.bottom - height
         if (bottom < 0) return unavailable("No room at this offset")
-        val y = dp(p.getInt("y", 44)).coerceIn(0, bottom)
+        val landscape = width > metrics.bounds.height()
+        val y = dp(VerticalOffsets.read(p, landscape)).coerceIn(0, bottom)
         val inside = y < metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
         val automatic = p.getBoolean("autoOffset", true) && inside && AutoOffset.granted(this)
         offsets.setEnabled(automatic, width, rotation)

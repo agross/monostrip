@@ -53,6 +53,16 @@ MonoStrip SHALL show at most one non-interactive row in portrait and either land
 - **THEN** the row appears without opening settings or waiting for a notification change
 - **AND** returning to portrait restores placement without changing saved preferences or requesting grants
 
+#### Scenario: Set vertical placement independently
+- **WHEN** the user adjusts either top offset
+- **THEN** MonoStrip SHALL retain independent portrait and landscape offsets, sharing the landscape value across both directions and using the same pair while locked
+- **AND** the Inside status bar preset SHALL set 13 dp in portrait and 9 dp in landscape
+- **AND** the Below status bar preset SHALL set 44 dp in both orientations
+
+#### Scenario: Upgrade from a shared top offset
+- **WHEN** no landscape value has been saved
+- **THEN** MonoStrip SHALL keep the previous portrait value and initialize landscape to 9 dp for 13 dp, otherwise to the previous value
+
 #### Scenario: Strip unavailable
 - **WHEN** access is missing, the strip is disabled, the display is asleep or no eligible icons remain
 - **THEN** the row stays hidden across rotations
