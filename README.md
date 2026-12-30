@@ -1,6 +1,10 @@
 # MonoStrip
 
-Android notification icon overlay. Requires Android 15 (API 35) or later. Tested on OnePlus 15 CPH2747_17.0.2.301(EX01). Runs as an Android notification listener and a non-interactive application overlay. No root or changes to native notifications. The overlay works offline. Automatic color supports three selectable sources. Shizuku is optional.
+MonoStrip brings back monochrome notification icons on ColorOS without root. When ColorOS shows an app logo next to the clock, MonoStrip can recover the app’s original notification icon and draw it there instead. [Hide the native icons](#hide-the-native-status-bar-notification-icons) to avoid seeing both sets.
+
+![The same five notifications on a OnePlus 15. ColorOS shows a weather app logo where MonoStrip shows 9°.](docs/monostrip.png)
+
+Requires Android 15 (API 35) or later. Tested on OnePlus 15 CPH2747_17.0.2.301(EX01). MonoStrip uses a notification listener and a non-interactive overlay. It works offline and leaves notifications unchanged. Automatic color supports three selectable sources. Shizuku is optional.
 
 Open MonoStrip and enable notification access and display over other apps if prompted. Android gives a notification listener broad access to notification contents. The listener uses icon data, package and user identity, and notification ranking and privacy metadata. No notification data is logged or persisted. Launcher package visibility lets Android load icons referenced by resource ID. The updater stores release information separately from presentation preferences.
 
