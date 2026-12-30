@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.DUMP" tools:ignore="ProtectedPermissions"/>
+    <queries><package android:name="de.therightstuff.monostrip.publisher"/></queries>
+    <application android:testOnly="true" android:label="Overlay checks">
+        <activity android:name=".Main" android:exported="false"/>
+        <receiver android:name=".StopPolling" android:exported="false"/>
+        <service android:name=".Strip" android:exported="false" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+        </service>
+        <service android:name=".LockOverlay" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/lock_overlay"/>
+        </service>
+    </application>
+    <instrumentation android:name="de.therightstuff.monostrip.OverlayChecks" android:targetPackage="${applicationId}"/>
+</manifest>
