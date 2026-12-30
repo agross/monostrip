@@ -103,6 +103,40 @@ class OverlayChecks : Instrumentation() {
         }
     }
 
+    private fun configure(change: SharedPreferences.Editor.() -> Unit) {
+        runOnMainSync {
+            prefs.edit().apply(change).apply()
+            Strip.active!!.schedule()
+        }
+    }
+
+    private fun dp(value: Int) = Math.round(value * targetContext.resources.displayMetrics.density)
+
+    private fun placement() {
+        test("manual position and touch through overlay") {
+            shell("am start -W -n $base.publisher/$base.TouchActivity")
+            publish("post")
+            var tap = Point()
+            await {
+                if (!icon()) return@await false
+                val row = rows().single()
+                val position = IntArray(2)
+                row.getLocationOnScreen(position)
+                tap = Point(position[0] + row.width / 2, position[1] + row.height / 2)
+                position.contentEquals(intArrayOf(dp(36), dp(120)))
+            }
+            shell("input tap ${tap.x} ${tap.y}")
+            await { icon(vertical = true) }
+        }
+        test("disable and restore without repost") {
+            configure { putBoolean("enabled", false) }
+            await { rows().isEmpty() }
+            configure { putBoolean("enabled", true) }
+            await { icon(vertical = true) }
+            clear()
+        }
+    }
+
     override fun onStart() {
         try {
             prefs.edit().putBoolean("autoOffset", false).putBoolean("auto", false)
@@ -121,6 +155,7 @@ class OverlayChecks : Instrumentation() {
                 listener.schedule()
             }
             notifications()
+            placement()
             check(passed > 0)
             finish(Activity.RESULT_OK, Bundle().apply { putString("overlay", "passed") })
         } catch (failure: Throwable) {
