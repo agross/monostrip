@@ -24,9 +24,9 @@ public final class Replay {
                 Boolean.parseBoolean(p[1]), Boolean.parseBoolean(p[2]));
             var actual = policy.evaluate(v[0], v[1], v[2], importance);
             if (!actual.name().equals(values.get("result")))
-                throw new AssertionError("Java returned " + actual + " for TLC state " + state);
+                throw new AssertionError("Kotlin returned " + actual + " for TLC state " + state);
         }
         if (seen.size() != 768) throw new AssertionError("Expected 768 inputs, got " + seen.size());
-        System.out.println("All 768 lock policy inputs agree with Java");
+        System.out.println("All 768 lock policy inputs agree with Kotlin");
     }
 }
