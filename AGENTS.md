@@ -8,7 +8,7 @@ Before issue work, read and follow `docs/agents/issue-tracker.md`.
 
 ## Repository conventions
 
-- When changing behavior covered by `openspec/specs/`, update the affected specs in the same commit as the code.
+- For every new or changed feature, add or update the OpenSpec specs in `openspec/specs/` and the TLA+ models in `docs/tla/` in the same commit as the code.
 - When requirements or scenarios in `openspec/specs/` change, review their TLA+ coverage even if the headings stay the same. Update `docs/tla/README.md` and any affected models, TLC configurations, and conformance tests in the same commit. Explain exclusions in the coverage table.
 - Before committing requirement changes, run `npm run validate:openspec` and `./docs/tla/check.sh`. The latter runs TLC and replays the lock policy against Kotlin.
 - Before publishing, run `./test.sh`, `npm run validate:openspec` and `./docs/tla/check.sh`.
