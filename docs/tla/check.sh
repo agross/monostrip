@@ -3,10 +3,18 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p build/tla
 jar="$PWD/build/tla/tla2tools.jar"
-if [[ ! -s "$jar" ]]; then
-  curl -fsSL --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar -o "$jar"
+sha256=649f217632db06cd5ae2f6e4fc82a0ea0872e6471f7b6b59fe19a3e02db5abdf
+verify_jar() {
+  echo "$sha256  $1" | shasum -a 256 -c -
+}
+if [[ ! -s "$jar" ]] || ! verify_jar "$jar" >/dev/null 2>&1; then
+  echo "Downloading TLA+ tools v1.8.0 (missing or mismatched cache)"
+  download=$(mktemp "$jar.XXXXXX")
+  trap 'rm -f "$download"' EXIT
+  curl -fsSL --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar -o "$download"
+  verify_jar "$download"
+  mv "$download" "$jar"
 fi
-echo "660e7b331afbf57249801377f8352d12d953c838bf94e1dedd6b4c42bc6766c8  $jar" | shasum -a 256 -c -
 cd docs/tla
 for cfg in *.cfg; do
   extra=()
