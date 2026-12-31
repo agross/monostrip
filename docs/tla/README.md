@@ -1,6 +1,6 @@
 # Checking MonoStrip behavior
 
-Run `./docs/tla/check.sh` from the repository root with the [Android build prerequisites](../../README.md#build), curl and shasum installed. The script verifies the TLC download, explores each finite state space and invokes `./gradlew replayLockPolicy`. Replay uses the debug unit test classpath to check the production Kotlin policy without packaging an APK. A counterexample or a missing input fails CI.
+Run `./docs/tla/check.sh` from the repository root with the [Android build prerequisites](../../README.md#build) and curl installed. The script downloads TLA+ tools 1.8.0 when the cached JAR is missing or empty. It explores each finite state space and invokes `./gradlew replayLockPolicy`. Replay uses the debug unit test classpath to check the production Kotlin policy without packaging an APK. A counterexample or a missing input fails CI.
 
 | OpenSpec | Model | Bounds and checks |
 | --- | --- | --- |
