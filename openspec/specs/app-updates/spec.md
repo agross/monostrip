@@ -1,7 +1,7 @@
 # App updates
 
 ## Purpose
-Keep GitHub installations current without coupling updates to notification handling. F-Droid manages updates for its own build.
+Keep GitHub installations current without relying on notification listener access. F-Droid manages updates for its own build.
 
 ## Requirements
 
@@ -44,6 +44,33 @@ The updater SHALL compare numeric components with trailing zero padding and only
 #### Scenario: Already current
 - **WHEN** the installed version is 0.100 and the latest is 0.100.0 or older
 - **THEN** a successful manual check reports no update and removes the old offer
+
+### Requirement: Update notifications
+The GitHub build SHALL request notification permission once for updates when settings first opens if needed. After a successful manual or scheduled check it SHALL notify once per continuous offer on a dedicated App updates channel when Android permits delivery.
+
+#### Scenario: Review an available update
+- **WHEN** a check finds a newer stable release and notifications are allowed
+- **THEN** a dismissible notification names the version and replaces any earlier update notification
+- **AND** tapping it opens the App updates section without starting a download or installation
+
+#### Scenario: Avoid repeat alerts
+- **WHEN** the same version remains available across checks or process restarts
+- **THEN** the app does not post it again even after dismissal
+- **AND** failed or rate-limited checks never post a cached offer
+
+#### Scenario: Notifications disabled
+- **WHEN** Android blocks app notifications or the App updates channel
+- **THEN** the offer remains available in settings without being marked as notified
+- **AND** a later failed check prevents announcing the cached offer until another successful check
+
+#### Scenario: Permission granted after the check completes
+- **GIVEN** the latest check succeeded with an unannounced newer release while notifications were disabled
+- **WHEN** settings resumes with notification permission and the App updates channel enabled
+- **THEN** the app SHALL immediately announce the offer once without a new request or a change to the retry deadline
+
+#### Scenario: Remove an obsolete alert
+- **WHEN** a successful check finds no update or the app detects the offered version is installed
+- **THEN** the app cancels the update notification and clears its notification record
 
 ### Requirement: User-controlled installation
 The GitHub build SHALL download only on request, verify before installation, and require Android confirmation for every upgrade.

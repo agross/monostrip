@@ -10,6 +10,34 @@ class UpdatesTest {
         "assets":[{"name":"monostrip-0.100.0-fdroid.apk","browser_download_url":"${url.removeSuffix(".apk")}-fdroid.apk"},
         {"name":"monostrip-0.100.0.apk","browser_download_url":"$url"}]}"""
 
+    @Test fun notifyOncePerOfferAcrossChecksAndRestarts() {
+        val first = CheckState(Offer("0.100", ""))
+        val posted = first.offer!!.version
+        assertEquals(Notice.POST, first.notice(null, true))
+        assertEquals(Notice.KEEP, first.notice(posted, true))
+        assertEquals(Notice.POST, CheckState(Offer("0.101", "")).notice(posted, true))
+        assertEquals(Notice.CLEAR, CheckState().notice(posted, true))
+        assertEquals(Notice.KEEP, CheckState().notice(null, true))
+    }
+
+    @Test fun grantAfterCheckAnnouncesTheCachedOfferOnceWithoutFetchingAgain() {
+        val result = CheckState().check("0.98", 1) { ReleaseResponse(release, 500) }
+        assertEquals(Notice.KEEP, result.notice(null, false))
+        assertEquals(Notice.POST, result.notice(null, true))
+        assertEquals(Notice.KEEP, result.notice(result.offer!!.version, true))
+        assertEquals(Notice.KEEP, result.copy(failed = true).notice(null, true))
+    }
+
+    @Test fun disabledOrFailedChecksDoNotConsumeAnAlert() {
+        val result = CheckState(Offer("0.100", ""))
+        assertEquals(Notice.KEEP, result.notice(null, false))
+        assertEquals(Notice.CLEAR, result.notice("0.99", false))
+        val limited = result.check("0.98", 1) { throw DeferredCheck(500) }
+        assertEquals(Notice.KEEP, limited.notice(null, true))
+        assertEquals(Notice.KEEP, limited.check("0.98", 2) { error("limited") }.notice(null, true))
+        assertEquals(Notice.POST, limited.check("0.98", 501) { ReleaseResponse(release) }.notice(null, true))
+    }
+
     @Test fun requireChecksumAndSameSignedUpgrade() {
         val offer = Offer("0.100.0", "")
         val installed = ApkIdentity("de.therightstuff.monostrip", "0.99", 1099, setOf("A"))

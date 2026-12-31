@@ -16,6 +16,7 @@ internal interface UpdateControls {
     fun result(request: Int, result: Int)
     fun close()
     fun refresh()
+    fun open(intent: Intent)
 }
 
 open class Main : Activity() {
@@ -379,6 +380,12 @@ open class Main : Activity() {
         super.onDestroy()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        updates?.refresh()
+        updates?.open(intent)
+    }
+
     override fun onResume() {
         super.onResume()
         updates?.refresh()
@@ -512,7 +519,10 @@ open class Main : Activity() {
                 },
             )
             .setId(R.id.test_status_bar)
-        if (javaClass == Main::class.java) updates = addUpdates()
+        if (javaClass == Main::class.java) {
+            updates = addUpdates()
+            if (b == null) updates?.open(intent)
+        }
         body = page
         text(
             "Supports portrait and both landscape directions. Lock screen icons follow notification privacy settings. No notification history." +

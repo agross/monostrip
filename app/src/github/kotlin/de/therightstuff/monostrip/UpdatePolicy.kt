@@ -31,3 +31,12 @@ fun verified(installed: ApkIdentity, apk: ApkIdentity, offer: Offer, checksum: S
 }
 
 class DeferredCheck(val until: Long) : Exception()
+
+internal enum class Notice { KEEP, CLEAR, POST }
+
+internal fun CheckState.notice(posted: String?, enabled: Boolean): Notice = when {
+    failed || offer?.version == posted -> Notice.KEEP
+    offer != null && enabled -> Notice.POST
+    posted != null -> Notice.CLEAR
+    else -> Notice.KEEP
+}

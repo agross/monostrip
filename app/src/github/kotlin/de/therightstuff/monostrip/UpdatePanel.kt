@@ -42,6 +42,7 @@ private class UpdatePanel(
     }
 
     init {
+        UpdateNotice.prepare(activity)
         UpdateJob.schedule(activity)
         // Also remove abandoned transfers after process death or a successful upgrade.
         directory.listFiles()?.forEach { it.delete() }
@@ -49,11 +50,24 @@ private class UpdatePanel(
 
     private fun show(text: String) {
         message = text
-        refresh()
+        render(Updates.cached(activity))
+    }
+
+    override fun open(intent: Intent) {
+        if (intent.action != UpdateNotice.OPEN) return
+        val scroll = activity.requireViewById<android.widget.ScrollView>(R.id.settings_scroll)
+        val panel = status.parent as View
+        scroll.post { scroll.scrollTo(0, panel.top) }
     }
 
     override fun refresh() {
         val state = Updates.cached(activity)
+        // The scheduled check can finish while Android is asking for permission.
+        if (state.offer != null && !state.failed) UpdateNotice.publish(activity, state)
+        render(state)
+    }
+
+    private fun render(state: CheckState) {
         val retry = state.retryAt > System.currentTimeMillis()
         if (transfer == null) offer = state.offer
         val selected = offer

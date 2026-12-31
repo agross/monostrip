@@ -57,7 +57,10 @@ object Updates {
         val offer = version?.takeIf { newer(it, installed) }?.let {
             Offer(it, prefs.getString("notes", null).orEmpty())
         }
-        if (version != null && offer == null) prefs.edit().remove("version").remove("notes").apply()
+        if (version != null && offer == null) {
+            UpdateNotice.clear(context)
+            prefs.edit().remove("version").remove("notes").apply()
+        }
         return CheckState(offer, prefs.getLong("retry", 0), prefs.getBoolean("failed", false))
     }
 
@@ -74,6 +77,7 @@ object Updates {
                 .putString("notes", state.offer?.notes).putLong("retry", state.retryAt)
                 .putBoolean("failed", state.failed).commit()
             Handler(Looper.getMainLooper()).post {
+                UpdateNotice.publish(app, state)
                 val waiting = callbacks.toList()
                 callbacks.clear()
                 waiting.forEach { it(state) }
