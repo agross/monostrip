@@ -33,6 +33,11 @@ Rotation SHALL preserve the selected mode and source. Landscape alone SHALL NOT 
 - **THEN** sample at the new horizontal center and ignore results for the old position
 - **AND** pause polling when locked, asleep or without eligible icons
 
+#### Scenario: Full-screen playback interrupts polling
+- **WHEN** Android hides the status bar during polling
+- **THEN** the timer and notice disappear
+- **AND** polling resumes when the bar returns if the row is still eligible and polling remains selected
+
 #### Scenario: Rotate with other tint modes
 - **WHEN** a manual color or event reader is selected
 - **THEN** retain that color or reader without starting polling

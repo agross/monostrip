@@ -27,6 +27,7 @@ class Strip : NotificationListenerService() {
     private lateinit var wm: WindowManager
     private var lockHost: LockOverlay? = null
     private var row: LinearLayout? = null
+    private var statusBarVisible: Boolean? = null
     private val handler = Handler(Looper.getMainLooper())
     lateinit var events: TintEvents
     lateinit var shizuku: ShizukuEvents
@@ -209,9 +210,30 @@ class Strip : NotificationListenerService() {
             try { wm.removeViewImmediate(it) }
             catch (_: IllegalArgumentException) { /* Service already unbound. */ }
             row = null
+            statusBarVisible = null
         }
         lockHost = null
         wm = requireNotNull(getSystemService(WindowManager::class.java))
+    }
+
+    private fun followStatusBar(strip: View) {
+        // Keep the window receiving insets even when the row is transparent.
+        strip.alpha = 0f
+        strip.setOnApplyWindowInsetsListener { view, insets ->
+            val visible = insets.isVisible(WindowInsets.Type.statusBars())
+            if (view === row && visible != statusBarVisible) {
+                statusBarVisible = visible
+                if (visible) {
+                    // Recheck keyguard, eligibility and geometry before revealing any icons.
+                    schedule()
+                } else {
+                    view.alpha = 0f
+                    polling.stop()
+                    report("Status bar hidden")
+                }
+            }
+            insets
+        }
     }
 
     private fun unavailable(reason: String) {
@@ -373,6 +395,8 @@ class Strip : NotificationListenerService() {
             lockHost = target
             LinearLayout(host).also {
                 row = it
+                // Keyguard owns its own status area independently of the foreground app.
+                if (!locked) followStatusBar(it)
                 it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             }
         }
@@ -413,6 +437,8 @@ class Strip : NotificationListenerService() {
         lp.title = if (locked) "MonoStripLock" else "MonoStrip"
         try {
             if (strip.isAttachedToWindow) wm.updateViewLayout(strip, lp) else wm.addView(strip, lp)
+            if (!locked && statusBarVisible != true) return
+            strip.alpha = 1f
             if (locked) polling.stop()
             else if (source == "poll") polling.start(lp.x + geometry.width(count) / 2, Polling.interval(p))
             report(status, count)

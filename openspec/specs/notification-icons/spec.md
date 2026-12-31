@@ -49,7 +49,7 @@ MonoStrip SHALL extract a contrasting foreground from static, mostly opaque tile
 MonoStrip SHALL show at most one non-interactive row in portrait and either landscape direction for both Inside status bar and Below status bar. It SHALL require notification and overlay access and disappear when disabled, empty or the display is non-interactive. It SHALL leave native icon settings to the user and SHALL NOT log, persist or transmit notification data.
 
 #### Scenario: Start or rotate in landscape
-- **WHEN** the listener connects or the display rotates with eligible icons, room and access
+- **WHEN** the listener connects or the display rotates with a visible status bar, eligible icons, room and access
 - **THEN** the row appears without opening settings or waiting for a notification change
 - **AND** returning to portrait restores placement without changing saved preferences or requesting grants
 
@@ -70,6 +70,23 @@ MonoStrip SHALL show at most one non-interactive row in portrait and either land
 #### Scenario: Native icons are disabled in ColorOS
 - **WHEN** the user chooses Do not show and an eligible notification remains
 - **THEN** the overlay can still render it without modifying or reposting the notification
+
+### Requirement: Follow status bar visibility
+While unlocked, both placements SHALL display icons only while Android reports the status bar visible, in every orientation. The separate lock screen overlay SHALL follow keyguard privacy rules independently of the foreground app. MonoStrip SHALL react to status bar visibility changes without polling or requiring extra permissions. Hiding individual status items SHALL NOT hide the strip.
+
+#### Scenario: An app hides the status bar
+- **WHEN** an app hides the status bar while the strip is visible
+- **THEN** the icons and their background disappear without waiting for a notification change
+- **AND** the strip stays hidden across notification updates, rotation and window recreation while the bar remains hidden
+
+#### Scenario: First notification during full-screen playback
+- **WHEN** an eligible notification arrives while the status bar is hidden
+- **THEN** no row flashes on screen
+
+#### Scenario: The status bar returns
+- **WHEN** Android reports the status bar visible again
+- **THEN** MonoStrip restores the currently eligible icons at the current placement without a repost
+- **AND** all access, lock privacy and space restrictions still apply
 
 ### Requirement: Position the strip from SystemUI bounds
 For automatic inside-bar placement with DUMP and PACKAGE_USAGE_STATS, MonoStrip SHALL add the configured 0–24 dp gap (default 0 dp) to the rightmost visible clock or operator edge in the SystemUI start container. It SHALL cache only numeric geometry in memory and refresh on events or explicit requests without layout polling. The padded row SHALL fit the display and avoid side navigation bars and cutouts intersecting its height in both modes.

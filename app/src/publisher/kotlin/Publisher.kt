@@ -5,7 +5,9 @@ import android.content.*
 import android.graphics.*
 import android.graphics.drawable.Icon
 import android.view.MotionEvent
+import android.view.WindowInsets
 
+private var focused: TouchActivity? = null
 private var tapped = false
 
 class TouchActivity : Activity() {
@@ -13,6 +15,7 @@ class TouchActivity : Activity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        focused = if (hasFocus) this else null
         if (hasFocus && !ready) {
             tapped = false
             ready = true
@@ -29,6 +32,13 @@ class TouchActivity : Activity() {
 
 class Publisher : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == "hideBar" || intent.action == "showBar") {
+            val controller = focused?.window?.insetsController ?: return
+            val bars = WindowInsets.Type.statusBars()
+            if (intent.action == "hideBar") controller.hide(bars) else controller.show(bars)
+            resultCode = Activity.RESULT_OK
+            return
+        }
         if (intent.action == "tapped") {
             resultCode = if (tapped) Activity.RESULT_OK else Activity.RESULT_CANCELED
             return

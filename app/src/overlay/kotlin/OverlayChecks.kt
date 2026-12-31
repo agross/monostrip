@@ -58,7 +58,7 @@ class OverlayChecks : Instrumentation() {
         val type = if (locked) WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
             else WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         if ((row.layoutParams as WindowManager.LayoutParams).type != type ||
-            !row.isShown || row.isLayoutRequested || row.childCount != 1) return false
+            !row.isShown || row.alpha != 1f || row.isLayoutRequested || row.childCount != 1) return false
         val view = row.getChildAt(0) as ImageView
         if (view.width == 0 || view.height == 0) return false
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -68,6 +68,12 @@ class OverlayChecks : Instrumentation() {
         val across = bitmap.getPixel(x + y / 2, y)
         val down = bitmap.getPixel(x, y + y / 2)
         return if (vertical) down == color && across == 0 else across == color && down == 0
+    }
+
+    private fun hiddenByStatusBar(): Boolean {
+        val row = rows().singleOrNull() ?: return false
+        return row.rootWindowInsets?.isVisible(WindowInsets.Type.statusBars()) == false &&
+            row.alpha == 0f && Strip.shown == 0
     }
 
     private fun fixtures() = Strip.active!!.activeNotifications.filter { it.packageName == "$base.publisher" }
@@ -140,6 +146,30 @@ class OverlayChecks : Instrumentation() {
                 }
             }
             check(publisher("tapped"))
+        }
+        test("status bar hides and restores the strip without repost") {
+            publish("hideBar")
+            await { hiddenByStatusBar() }
+            publish("showBar")
+            await { icon() }
+        }
+        test("notification changes while the status bar is hidden") {
+            configure { putInt("y", 13) }
+            await { icon() && (rows().single().layoutParams as WindowManager.LayoutParams).y == dp(13) }
+            publish("hideBar")
+            await { hiddenByStatusBar() }
+            clear()
+            publish("update")
+            await { fixtures().size == 1 && hiddenByStatusBar() }
+            scenario = "rotate into landscape while the status bar is hidden"
+            rotate(Surface.ROTATION_90)
+            await { hiddenByStatusBar() }
+            scenario = "restore the current icon in landscape"
+            publish("showBar")
+            await { icon(vertical = true) }
+            rotate(Surface.ROTATION_0)
+            publish("post")
+            await { icon() }
         }
         test("disable and restore without repost") {
             await { icon() }
@@ -279,6 +309,12 @@ class OverlayChecks : Instrumentation() {
                 await { notice() == null && rows().isEmpty() }
                 configure { putBoolean("enabled", true) }
                 await { notice() != null && rows().size == 1 }
+            }
+            test("polling follows status bar visibility") {
+                publish("hideBar")
+                await { Strip.shown == 0 && notice() == null && !Strip.active!!.polling.running() }
+                publish("showBar")
+                await { Strip.shown == 1 && notice() != null && Strip.active!!.polling.running() }
             }
             test("stop polling from notification") {
                 notice()!!.actions.single().actionIntent.send()

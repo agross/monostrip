@@ -17,7 +17,7 @@ The strip SHALL follow the keyguard's actual orientation and enforce privacy bef
 
 #### Scenario: Unlock in landscape
 - **WHEN** the keyguard clears in landscape
-- **THEN** replace the locked row with the eligible application overlay at current unlocked bounds without a notification change
+- **THEN** remove the locked row and restore the eligible application overlay at current unlocked bounds when the status bar is visible, without a notification change
 
 #### Scenario: Accessibility disconnects
 - **WHEN** the lock overlay service disconnects while locked
