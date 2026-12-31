@@ -28,12 +28,25 @@ class OverlayChecks : Instrumentation() {
 
     private fun publish(mode: String) = check(publisher(mode))
 
-    private fun await(condition: () -> Boolean) {
+    // Rotation can temporarily take focus away from the publisher. Only retry
+    // window commands that the receiver declined before performing the action.
+    private fun windowCommand(action: String) {
+        val step = scenario
+        scenario = "publisher accepts $action"
+        awaitOnInstrumentationThread { publisher(action) }
+        scenario = step
+    }
+
+    private fun await(condition: () -> Boolean) = awaitOnInstrumentationThread {
+        var ready = false
+        runOnMainSync { ready = condition() }
+        ready
+    }
+
+    private fun awaitOnInstrumentationThread(condition: () -> Boolean) {
         val deadline = SystemClock.elapsedRealtime() + 8000
         do {
-            var ready = false
-            runOnMainSync { ready = condition() }
-            if (ready) return
+            if (condition()) return
             SystemClock.sleep(80)
         } while (SystemClock.elapsedRealtime() < deadline)
         error("Timeout")
@@ -123,6 +136,8 @@ class OverlayChecks : Instrumentation() {
     private fun placement() {
         test("manual position and touch through overlay") {
             shell("am start -W -n $base.publisher/$base.TouchActivity")
+            // Focus changes during rotation or unlock must never repost the default icon.
+            windowCommand("prepareTap")
             var tap = Point()
             await {
                 if (!icon()) return@await false
@@ -148,25 +163,30 @@ class OverlayChecks : Instrumentation() {
             check(publisher("tapped"))
         }
         test("status bar hides and restores the strip without repost") {
-            publish("hideBar")
+            windowCommand("hideBar")
             await { hiddenByStatusBar() }
-            publish("showBar")
+            windowCommand("showBar")
             await { icon() }
         }
         test("notification changes while the status bar is hidden") {
+            scenario = "move icon inside status bar"
             configure { putInt("y", 13) }
             await { icon() && (rows().single().layoutParams as WindowManager.LayoutParams).y == dp(13) }
-            publish("hideBar")
+            scenario = "hide status bar with icon inside"
+            windowCommand("hideBar")
             await { hiddenByStatusBar() }
+            scenario = "remove hidden icon"
             clear()
+            scenario = "post new icon while hidden"
             publish("update")
             await { fixtures().size == 1 && hiddenByStatusBar() }
             scenario = "rotate into landscape while the status bar is hidden"
             rotate(Surface.ROTATION_90)
             await { hiddenByStatusBar() }
             scenario = "restore the current icon in landscape"
-            publish("showBar")
+            windowCommand("showBar")
             await { icon(vertical = true) }
+            scenario = "restore portrait after hidden update"
             rotate(Surface.ROTATION_0)
             publish("post")
             await { icon() }
@@ -249,13 +269,35 @@ class OverlayChecks : Instrumentation() {
             scenario = "wake display with keyguard locked"
             shell("input keyevent KEYCODE_WAKEUP")
             await { power.isInteractive && display().state == Display.STATE_ON && keyguard.isKeyguardLocked }
-            scenario = "lock shows only public replacement"
-            await { keyguard.isKeyguardLocked && icon(vertical = true, locked = true) }
+            await {
+                val row = rows().singleOrNull()
+                scenario = when {
+                    !keyguard.isKeyguardLocked -> "keyguard stays locked"
+                    LockOverlay.connected == null -> "lock overlay stays connected"
+                    fixtures().singleOrNull()?.notification?.visibility != Notification.VISIBILITY_PRIVATE ->
+                        "private fixture survives wake"
+                    row == null -> "single lock window attaches"
+                    row.childCount != 1 -> "single lock icon"
+                    icon(vertical = true, locked = true) -> return@await true
+                    else -> "lock shows only public replacement"
+                }
+                false
+            }
         }
         test("no room at lock offset") {
             configure { putInt("lockX", 2000) }
             await { rows().isEmpty() && Strip.stats == "No room at this offset" }
-            configure { remove("lockX") }
+        }
+        test("refresh lock window before first frame") {
+            var retained = false
+            runOnMainSync {
+                prefs.edit().remove("lockX").apply()
+                val listener = Strip.active!!
+                listener.refresh()
+                listener.refresh()
+                retained = Strip.shown == 1
+            }
+            check(retained)
             await { icon(vertical = true, locked = true) }
         }
         test("secret omitted while locked") {
@@ -311,9 +353,9 @@ class OverlayChecks : Instrumentation() {
                 await { notice() != null && rows().size == 1 }
             }
             test("polling follows status bar visibility") {
-                publish("hideBar")
+                windowCommand("hideBar")
                 await { Strip.shown == 0 && notice() == null && !Strip.active!!.polling.running() }
-                publish("showBar")
+                windowCommand("showBar")
                 await { Strip.shown == 1 && notice() != null && Strip.active!!.polling.running() }
             }
             test("stop polling from notification") {
@@ -336,13 +378,16 @@ class OverlayChecks : Instrumentation() {
             shell("wm dismiss-keyguard")
             shell("cmd notification allow_listener $base.overlay/$base.Strip")
             await { Strip.active != null && !targetContext.getSystemService(KeyguardManager::class.java)!!.isKeyguardLocked }
-            // Ignore emulator setup and persistent system icons in this fresh listener.
+            // System apps can post their first notification after setup, including on wake.
+            val systemPackages = shell("pm list packages -s").lineSequence()
+                .filter { it.startsWith("package:") }.map { it.removePrefix("package:") }.toList()
+            check("android" in systemPackages)
             runOnMainSync {
                 val listener = Strip.active!!
                 listener.migrateNotificationFilter(
                     FLAG_FILTER_TYPE_ALERTING or FLAG_FILTER_TYPE_CONVERSATIONS or
                         FLAG_FILTER_TYPE_ONGOING or FLAG_FILTER_TYPE_SILENT,
-                    (listener.activeNotifications.map { it.packageName } + "android").distinct()
+                    systemPackages
                 )
                 listener.schedule()
             }

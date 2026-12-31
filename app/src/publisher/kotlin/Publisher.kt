@@ -11,16 +11,9 @@ private var focused: TouchActivity? = null
 private var tapped = false
 
 class TouchActivity : Activity() {
-    private var ready = false
-
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         focused = if (hasFocus) this else null
-        if (hasFocus && !ready) {
-            tapped = false
-            ready = true
-            publish(this, "post")
-        }
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -32,6 +25,13 @@ class TouchActivity : Activity() {
 
 class Publisher : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == "prepareTap") {
+            if (focused == null) return
+            tapped = false
+            publish(context, "post")
+            resultCode = Activity.RESULT_OK
+            return
+        }
         if (intent.action == "hideBar" || intent.action == "showBar") {
             val controller = focused?.window?.insetsController ?: return
             val bars = WindowInsets.Type.statusBars()

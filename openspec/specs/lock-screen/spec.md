@@ -15,6 +15,10 @@ The strip SHALL follow the keyguard's actual orientation and enforce privacy bef
 - **THEN** remove the application row and display only privacy-filtered icons through the connected accessibility overlay
 - **AND** show neither row without that overlay, with lock notifications disabled, asleep or on always-on display
 
+#### Scenario: Refresh before the first lock frame
+- **WHEN** another refresh arrives after the filtered row is registered but before Android attaches it
+- **THEN** update the same window and display one privacy-filtered row without another notification
+
 #### Scenario: Unlock in landscape
 - **WHEN** the keyguard clears in landscape
 - **THEN** remove the locked row and restore the eligible application overlay at current unlocked bounds when the status bar is visible, without a notification change

@@ -278,7 +278,7 @@ class Strip : NotificationListenerService() {
         return item.packageName == "android" && (alert == item.tag || alert == item.notification.channelId)
     }
 
-    private fun refresh() {
+    internal fun refresh() {
         if (active !== this) return
         val p = getSharedPreferences("strip", 0)
         val listen = p.getBoolean("enabled", true) && p.getBoolean("auto", true) &&
@@ -391,7 +391,8 @@ class Strip : NotificationListenerService() {
             hide()
             return schedule()
         }
-        val strip = row ?: run {
+        val existing = row
+        val strip = existing ?: run {
             lockHost = target
             LinearLayout(host).also {
                 row = it
@@ -436,7 +437,8 @@ class Strip : NotificationListenerService() {
             .maximumObscuringOpacityForTouch)
         lp.title = if (locked) "MonoStripLock" else "MonoStrip"
         try {
-            if (strip.isAttachedToWindow) wm.updateViewLayout(strip, lp) else wm.addView(strip, lp)
+            // WindowManager owns the row before the first frame attaches it.
+            if (existing == null) wm.addView(strip, lp) else wm.updateViewLayout(strip, lp)
             if (!locked && statusBarVisible != true) return
             strip.alpha = 1f
             if (locked) polling.stop()
