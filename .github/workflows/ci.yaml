@@ -70,6 +70,24 @@ jobs:
           apksigner verify app/build/outputs/apk/fdroid/theme/app-fdroid-theme.apk
           apksigner verify app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk
 
+      - name: Build and verify standalone test APK
+        if: github.event_name == 'pull_request'
+        run: |
+          ./gradlew assembleFdroidDiagnostic
+          apk=app/build/outputs/apk/fdroid/diagnostic/app-fdroid-diagnostic.apk
+          apksigner verify "$apk"
+          python3 tests/distribution.py --diagnostic
+          cp "$apk" MonoStrip-Test.apk
+
+      - name: Upload MonoStrip Test
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: MonoStrip-Test
+          path: MonoStrip-Test.apk
+          if-no-files-found: error
+          overwrite: true
+
       - name: Build release APKs
         run: ./gradlew --stacktrace --project-prop "ciRunNumber=$GITHUB_RUN_NUMBER" assembleRelease
 

@@ -367,6 +367,72 @@ class OverlayChecks : Instrumentation() {
         report("SKIP vendor tint sources (requires OnePlus firmware or Shizuku)")
     }
 
+    // Last suite on the disposable AVD. Remove the personal publisher to exercise work-only APK paths.
+    private fun profiles() {
+        configure { putBoolean("auto", false).putBoolean("dark", false) }
+        scenario = "create managed profile"
+        val user = shell("pm create-user --profileOf 0 --managed Work").trim().substringAfterLast(" ").toInt()
+        scenario = "start managed profile"
+        shell("am start-user -w $user")
+        awaitOnInstrumentationThread { "RUNNING_UNLOCKED" in shell("am get-started-user-state $user") }
+        scenario = "install profile owner"
+        shell("pm install-existing --user $user $base.publisher")
+        check("Success" in shell("dpm set-profile-owner --user $user $base.publisher/$base.ProfileAdmin"))
+        shell("pm grant --user $user $base.publisher android.permission.POST_NOTIFICATIONS")
+        fun command(action: String) = "result=-1" in shell(
+            "am broadcast --user $user --include-stopped-packages -n $base.publisher/$base.Publisher -a $action")
+        fun work(action: String) = check(command(action))
+        test("personal and managed profile icons coexist") {
+            work("post")
+            await { fixtures().singleOrNull()?.userId == user && icon() }
+            publish("post")
+            await {
+                fixtures().size == 2 && Strip.shown == 2 &&
+                    "Other profiles: 1 posted · 1 active · 1 eligible · 0 recovered · 1 fallback" in Strip.stats
+            }
+            publish("clear")
+            await { fixtures().size == 1 && icon() }
+        }
+        test("work-only bitmap and lock exclusion") {
+            check("Success" in shell("pm uninstall --user 0 $base.publisher"))
+            work("update")
+            await { icon(vertical = true) }
+            runOnMainSync {
+                val item = fixtures().single()
+                val rank = Ranking()
+                check(Strip.active!!.currentRanking.getRanking(item.key, rank))
+                check(LockVisibility(true, true, true).forItem(item, rank) == LockVisibility.Result.HIDE)
+            }
+        }
+        test("work-only resource fallback") {
+            work("post")
+            await { icon() }
+            work("resource")
+            await { icon(vertical = true) }
+            // AOSP can resolve this icon directly. Exercise the retry path independently.
+            runOnMainSync {
+                val item = fixtures().single()
+                check(Strip.active!!.profileResource(item.notification.smallIcon, item) != null)
+            }
+        }
+        test("work-only recovered resource") {
+            work("original")
+            await { "1 recovered" in Strip.stats && icon(vertical = true) }
+            work("clear")
+            await { fixtures().isEmpty() && rows().isEmpty() }
+        }
+        test("profile owner blocks personal listener") {
+            work("deny")
+            work("post")
+            awaitOnInstrumentationThread { command("posted") }
+            // The work app confirms posting before the personal listener checks visibility.
+            runOnMainSync { check(fixtures().isEmpty()) }
+            work("allow")
+            work("update")
+            await { icon(vertical = true) }
+        }
+    }
+
     override fun onStart() {
         try {
             prefs.edit().putBoolean("autoOffset", false).putBoolean("auto", false)
@@ -396,6 +462,7 @@ class OverlayChecks : Instrumentation() {
             rotations()
             lockScreen()
             tint()
+            profiles()
             check(passed > 0)
             finish(Activity.RESULT_OK, Bundle().apply { putString("overlay", "passed") })
         } catch (failure: Throwable) {

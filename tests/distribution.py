@@ -1,19 +1,28 @@
-"""Check both final release APKs after manifest merging and shrinking."""
+"""Check merged APK identities and updater isolation."""
+import argparse
 from pathlib import Path
 import subprocess
 from zipfile import ZipFile
 
 package = "de.therightstuff.monostrip"
 versions = set()
-for flavor in ("github", "fdroid"):
+parser = argparse.ArgumentParser()
+parser.add_argument("--diagnostic", action="store_true")
+diagnostic = parser.parse_args().diagnostic
+identity = package + ".diagnostic" if diagnostic else package
+for flavor in (("fdroid",) if diagnostic else ("github", "fdroid")):
     apk = Path(f"app/build/outputs/apk/{flavor}/release/app-{flavor}-release-unsigned.apk")
+    if diagnostic:
+        apk = Path("app/build/outputs/apk/fdroid/diagnostic/app-fdroid-diagnostic.apk")
     manifest = subprocess.check_output(
         ["aapt2", "dump", "xmltree", apk, "--file", "AndroidManifest.xml"], text=True
     )
     version = subprocess.check_output(["aapt2", "dump", "badging", apk], text=True).splitlines()[0]
     versions.add(version)
-    if not version.startswith(f"package: name='{package}'"):
+    if not version.startswith(f"package: name='{identity}'"):
         raise SystemExit(f"{flavor}: unexpected package")
+    if f'"{identity}.shizuku"' not in manifest or (diagnostic and '"MonoStrip Test"' not in manifest):
+        raise SystemExit(f"{flavor}: unexpected provider or label")
     for component in ("Main", "Strip", "LockOverlay", "StopPolling"):
         if f'"{package}.{component}"' not in manifest:
             raise SystemExit(f"{flavor}: missing {component}")

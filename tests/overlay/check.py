@@ -46,7 +46,8 @@ def suite(sdk, image, port, home):
         adb = [adb[0], "-t", transport]
         if run(*adb, "shell", "getprop", "ro.boot.qemu.avd_name") != name:
             raise SystemExit("Emulator changed")
-        for variant in ("publisher", "overlay"):
+        # Install both app identities to catch provider conflicts. Only the harness gets listener access.
+        for variant in ("debug", "diagnostic", "publisher", "overlay"):
             apk = ROOT / f"app/build/outputs/apk/fdroid/{variant}/app-fdroid-{variant}.apk"
             run(*adb, "install", "--no-incremental", "-t", "-g", apk, timeout=90)
         run(*adb, "shell", "appops", "set", APP, "SYSTEM_ALERT_WINDOW", "allow")
@@ -93,7 +94,8 @@ if __name__ == "__main__":
                  image.replace(";", "/") + "/system.img"]:
         if not (sdk / path).is_file():
             parser.error(f"Missing SDK component {path}")
-    subprocess.run(["./gradlew", "assembleOverlay", "assemblePublisher"], cwd=ROOT, check=True)
+    subprocess.run(["./gradlew", "assembleFdroidDebug", "assembleFdroidDiagnostic",
+                    "assembleOverlay", "assemblePublisher"], cwd=ROOT, check=True)
     signal.signal(signal.SIGTERM, interrupted)
     signal.signal(signal.SIGINT, interrupted)
     with tempfile.TemporaryDirectory(prefix="monostrip-") as home:
