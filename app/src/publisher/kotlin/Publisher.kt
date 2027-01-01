@@ -1,6 +1,7 @@
 package de.therightstuff.monostrip
 
 import android.app.*
+import android.app.admin.*
 import android.content.*
 import android.graphics.*
 import android.graphics.drawable.Icon
@@ -23,8 +24,23 @@ class TouchActivity : Activity() {
     }
 }
 
+class ProfileAdmin : DeviceAdminReceiver()
+
 class Publisher : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == "posted") {
+            val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
+            if (manager.activeNotifications.any { it.id == 1 }) resultCode = Activity.RESULT_OK
+            return
+        }
+        if (intent.action == "deny" || intent.action == "allow") {
+            val policy = requireNotNull(context.getSystemService(DevicePolicyManager::class.java))
+            val admin = ComponentName(context, ProfileAdmin::class.java)
+            check(policy.setPermittedCrossProfileNotificationListeners(admin,
+                if (intent.action == "deny") emptyList() else null))
+            resultCode = Activity.RESULT_OK
+            return
+        }
         if (intent.action == "prepareTap") {
             if (focused == null) return
             tapped = false
@@ -70,6 +86,10 @@ private fun publish(context: Context, mode: String) {
         .setContentTitle("Synthetic").setSmallIcon(icon(mode == "update"))
         .setVisibility(Notification.VISIBILITY_PUBLIC)
     when (mode) {
+        "resource" -> builder.setSmallIcon(R.drawable.work_bar)
+        "original" -> builder.addExtras(android.os.Bundle().apply {
+            putParcelable("oplus_small_icon", Icon.createWithResource(context, R.drawable.work_bar))
+        })
         "group" -> builder.setGroup("group").setGroupSummary(true)
         "child" -> builder.setGroup("group")
         "private" -> builder.setVisibility(Notification.VISIBILITY_PRIVATE)

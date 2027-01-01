@@ -125,3 +125,25 @@ For automatic inside-bar placement with DUMP and PACKAGE_USAGE_STATS, MonoStrip 
 - **WHEN** automatic placement is active, the background is off and the gap is zero
 - **THEN** the first icon box starts at the measured label edge with no outer padding
 - **AND** 4 dp of spacing separates adjacent icon boxes without trailing space
+
+### Requirement: Respect profile boundaries
+MonoStrip SHALL use only entries visible to its personal notification listener. While unlocked it SHALL resolve other-profile resource icons for the posting user, preserve bitmap and fallback handling, and keep each profile's slot independent. It SHALL omit other profiles while locked.
+
+#### Scenario: Same package in two profiles
+- **WHEN** Android delivers eligible personal and work notifications from one package with room for both
+- **THEN** each profile supplies its own icon
+
+#### Scenario: Work-only application
+- **WHEN** a work-only application's original resource cannot be accessed
+- **THEN** MonoStrip can still use its accessible standard icon if fallback is enabled
+
+#### Scenario: Profile restricted
+- **WHEN** policy withholds a notification or the active snapshot loses it
+- **THEN** the next refresh omits it without privileged retrieval
+
+### Requirement: Isolated diagnostic build
+Pull requests SHALL provide a separately installable MonoStrip Test APK with distinct provider authority, test signing and no updater. Only test builds SHALL show in-memory aggregate profile counts for delivery, eligibility and icon resolution.
+
+#### Scenario: Troubleshoot a missing work icon
+- **WHEN** the unlocked test strip refreshes
+- **THEN** settings distinguish posted callbacks since connection, active entries, eligible entries, recovered icons, fallback icons and failed loads by profile without identifying apps or notifications

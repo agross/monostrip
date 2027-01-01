@@ -137,6 +137,10 @@ The GitHub repository is named monostrip. The Android app is MonoStrip, package 
 Install a [signed release](https://github.com/agross/monostrip/releases) for a stable update path. Debug builds use different keys. Android requires uninstalling a differently signed build first, which removes its settings and grants. The release certificate SHA-256 is `78cbf017ab211b992050be2132da2f322459d7520fa0328782247cc5dd084ad3`.
 
 
+Pull request runs provide a **MonoStrip-Test** artifact. Sign in to GitHub, open the CI run summary, download the artifact and extract `MonoStrip-Test.apk`. This test build uses `de.therightstuff.monostrip.diagnostic` and has no updater. Install it alongside the release in the personal profile. Disable the release strip while testing. A later CI run may use a different key, requiring removal of the previous test build only.
+
+[Work profile testing](docs/work-profile-notifications.md) uses aggregate counts in MonoStrip Test. Posted counts callbacks (including updates) since connection. Other counts describe the latest unlocked snapshot before grouping and capacity limits. A failed original and a successful fallback can count for the same entry.
+
 ## Overlay tests
 
 Use Python 3.9+, hardware virtualization, and the JDK and SDK described above. Install the Android SDK command-line tools under `$ANDROID_HOME/cmdline-tools/latest`. On Apple Silicon run the following commands. For Intel or AMD hosts, replace both occurrences of `arm64-v8a` with `x86_64`.
@@ -149,6 +153,8 @@ Use Python 3.9+, hardware virtualization, and the JDK and SDK described above. I
 Each run creates a fresh Android 15 AOSP virtual device, verifies its name and pins the ADB transport. The runner removes the temporary device on exit, including failure and interruption. It never needs a PIN or an existing installation. The test APKs use separate package IDs ending in `.overlay` and `.publisher`. The runner grants overlay, notification and diagnostic access only inside that emulator.
 
 Instrumentation checks the attached windows and draws their icon views into memory to verify shape and tint. It tests posting, updates, grouping, ambient suppression, fallback, final removal, manual position, touch delivery to another app, and disabling and restoring the row. The publisher hides and restores the status bar to check visibility, notification changes during full-screen playback and polling lifetime. Both placements rotate through landscape in each direction and back without reposting. The keyguard tests cover screen off, redaction, secret omission, insufficient space, service disconnection and restoration after swipe unlock. The polling tests use the DUMP grant to check the ongoing notification and its stop action. OnePlus icon recovery on real firmware, automatic tint from vendor logs or Shizuku, and biometric unlock still need manual checks.
+
+The last tests create a managed profile, install the synthetic publisher as profile owner, and check simultaneous personal and work icons. They remove the personal publisher and check work-only bitmap and resource icons, a simulated ColorOS original, lock filtering and profile-owner restrictions.
 
 If boot fails, check hardware acceleration and select a free emulator port with `--port 5582`. For a missing SDK component, check `ANDROID_HOME` and the selected ABI. A failed scenario or missing instrumentation result exits nonzero. Repeat the same command for a clean run. Keep device captures, notification data and system diagnostics out of logs and bug reports.
 

@@ -2,6 +2,8 @@ package de.therightstuff.monostrip
 
 import android.app.*
 import android.content.*
+import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.*
 import android.graphics.drawable.*
@@ -141,7 +143,12 @@ class Strip : NotificationListenerService() {
         registerReceiver(screen, filter, RECEIVER_NOT_EXPORTED)
     }
 
+    private var diagnostics: ProfileCounts? = null
+
     override fun onListenerConnected() {
+        if (BuildConfig.BUILD_TYPE == "diagnostic" || BuildConfig.BUILD_TYPE == "overlay") {
+            diagnostics = ProfileCounts()
+        }
         active = this
         schedule()
     }
@@ -161,6 +168,7 @@ class Strip : NotificationListenerService() {
     }
 
     private fun stop() {
+        diagnostics = null
         offsets.setEnabled(false, 0)
         handler.removeCallbacks(unlockCheck)
         handler.removeCallbacks(render)
@@ -181,7 +189,11 @@ class Strip : NotificationListenerService() {
         if (active === this) geometryChanged()
     }
 
-    override fun onNotificationPosted(n: StatusBarNotification) = schedule()
+    override fun onNotificationPosted(n: StatusBarNotification) {
+        val counts = diagnostics
+        if (counts != null && !isOwnNotification(n)) counts[n].posted++
+        schedule()
+    }
     override fun onNotificationRemoved(n: StatusBarNotification) = schedule()
     override fun onNotificationRankingUpdate(m: RankingMap) = schedule()
     override fun onSilentStatusBarIconsVisibilityChanged(hideSilent: Boolean) = schedule()
@@ -243,9 +255,26 @@ class Strip : NotificationListenerService() {
 
     private fun dp(n: Int) = Math.round(n * resources.displayMetrics.density)
 
-    private fun load(icon: Icon?): Drawable? {
+    private fun load(icon: Icon?, item: StatusBarNotification): Drawable? {
         if (icon == null || icon.type == Icon.TYPE_URI || icon.type == Icon.TYPE_URI_ADAPTIVE_BITMAP) return null
-        return try { icon.loadDrawable(this)?.mutate() } catch (_: RuntimeException) { null }
+        val drawable = try { icon.loadDrawable(this)?.mutate() } catch (_: RuntimeException) { null }
+        if (drawable != null || icon.type != Icon.TYPE_RESOURCE || !item.otherProfile()) return drawable
+        return profileResource(icon, item)
+    }
+
+    // Some personal contexts cannot resolve an APK installed only for the posting user.
+    internal fun profileResource(icon: Icon, item: StatusBarNotification): Drawable? {
+        return try {
+            val pkg = icon.resPackage.ifEmpty { item.packageName }
+            val apps = getSystemService(LauncherApps::class.java) ?: return null
+            val info = apps.getApplicationInfo(pkg, 0, item.user)
+            packageManager.getResourcesForApplication(info).getDrawable(icon.resId, null).mutate()
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        } catch (_: RuntimeException) {
+            // Profile access can change between the snapshot and the resource lookup.
+            null
+        }
     }
 
     private fun glyph(icon: Drawable): Drawable {
@@ -353,8 +382,12 @@ class Strip : NotificationListenerService() {
         var saved = 0
         var loaded = 0
         var eligible = 0
+        val profiles = if (locked) null else diagnostics
+        profiles?.resetSnapshot()
         for (item in all) {
             if (isOwnNotification(item)) continue
+            val counts = profiles?.get(item)
+            if (counts != null) counts.active++
             val ranked = rankings?.getRanking(item.key, rank) == true
             if (ranked) {
                 if (rank.isSuspended || rank.isAmbient) continue
@@ -364,11 +397,12 @@ class Strip : NotificationListenerService() {
             val decision = lock?.forItem(item, if (ranked) rank else null) ?: LockVisibility.Result.SHOW
             if (decision == LockVisibility.Result.HIDE) continue
             eligible++
+            if (counts != null) counts.eligible++
             val n = item.notification
             val key = "${item.userId}/${item.packageName}"
             if (decision == LockVisibility.Result.REDACT) {
                 // Dynamic icons can reveal private information. Never load the private original.
-                val safe = load(n.publicVersion?.smallIcon) ?: getDrawable(android.R.drawable.ic_lock_lock)
+                val safe = load(n.publicVersion?.smallIcon, item) ?: getDrawable(android.R.drawable.ic_lock_lock)
                 if (safe != null && seen.add(key)) icons.add(safe.mutate())
                 continue
             }
@@ -377,15 +411,26 @@ class Strip : NotificationListenerService() {
                 val original = n.extras.getParcelable("oplus_small_icon", Icon::class.java)
                 if (original != null) {
                     saved++
-                    d = load(original)
-                    if (d != null) loaded++
+                    d = load(original, item)
+                    if (d != null) {
+                        loaded++
+                        if (counts != null) counts.recovered++
+                    } else if (counts != null) counts.failed++
                 }
-                if (d == null && !p.getBoolean("originals", false)) d = load(n.smallIcon)
-            } catch (_: RuntimeException) { continue }
+                if (d == null && !p.getBoolean("originals", false)) {
+                    d = load(n.smallIcon, item)
+                    if (counts != null) {
+                        if (d != null) counts.fallback++ else counts.failed++
+                    }
+                }
+            } catch (_: RuntimeException) {
+                if (counts != null) counts.failed++
+                continue
+            }
             if (d != null && seen.add(key)) icons.add(d)
         }
         val count = minOf(icons.size, position.count)
-        val status = "$eligible eligible  ·  $saved saved  ·  $loaded recovered"
+        val status = "$eligible eligible  ·  $saved saved  ·  $loaded recovered" + (profiles?.toString() ?: "")
         if (count == 0) return unavailable("$status\nNo matching icons")
         if (locked != keyguard.isKeyguardLocked || !power.isInteractive || rotation != currentRotation()) {
             hide()

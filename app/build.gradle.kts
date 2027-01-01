@@ -5,7 +5,9 @@ plugins {
 android {
     namespace = "de.therightstuff.monostrip"
     compileSdk = 37
+    buildFeatures { buildConfig = true }
     defaultConfig {
+        manifestPlaceholders["appLabel"] = "MonoStrip"
         applicationId = "de.therightstuff.monostrip"
         minSdk = 35
         targetSdk = 35
@@ -44,6 +46,11 @@ android {
                 applicationIdSuffix = ".$variant"
             }
         }
+        create("diagnostic") {
+            applicationIdSuffix = ".diagnostic"
+            manifestPlaceholders["appLabel"] = "MonoStrip Test"
+            signingConfig = signingConfigs.getByName("debug")
+        }
         create("theme") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".themetest"
@@ -52,6 +59,7 @@ android {
     // The standalone theme harness must not register the app's services or provider.
     sourceSets {
         getByName("debug").manifest.srcFile("AndroidManifest.xml")
+        getByName("diagnostic").manifest.srcFile("AndroidManifest.xml")
         getByName("release").manifest.srcFile("AndroidManifest.xml")
     }
     compileOptions {
@@ -75,6 +83,7 @@ dependencies {
     "githubImplementation"("com.squareup.okhttp3:okhttp:5.5.1")
     "githubImplementation"("com.google.code.gson:gson:2.15.0")
     implementation("dev.rikka.shizuku:api:13.1.5")
+    "diagnosticImplementation"("dev.rikka.shizuku:provider:13.1.5")
     debugImplementation("dev.rikka.shizuku:provider:13.1.5")
     releaseImplementation("dev.rikka.shizuku:provider:13.1.5")
     testImplementation("junit:junit:4.13.2")
