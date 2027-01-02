@@ -412,8 +412,25 @@ class OverlayChecks : Instrumentation() {
             // AOSP can resolve this icon directly. Exercise the retry path independently.
             runOnMainSync {
                 val item = fixtures().single()
-                check(Strip.active!!.profileResource(item.notification.smallIcon, item) != null)
+                val strip = Strip.active!!
+                val resource = item.notification.smallIcon
+                check(strip.load(resource, item) { null } != null)
+                check(strip.load(resource, item) { throw SecurityException() } != null)
             }
+        }
+        test("work original uses posting package for an unqualified resource") {
+            work("post")
+            await { icon() }
+            work("unqualified")
+            await { "1 recovered" in Strip.stats && icon(vertical = true) }
+        }
+        test("missing work resource respects recovered-only mode") {
+            work("missing")
+            await { "1 saved  ·  0 recovered" in Strip.stats && icon() }
+            configure { putBoolean("originals", true) }
+            await { "No matching icons" in Strip.stats && rows().isEmpty() }
+            configure { putBoolean("originals", false) }
+            await { icon() }
         }
         test("work-only recovered resource") {
             work("original")

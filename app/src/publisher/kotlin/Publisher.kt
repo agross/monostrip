@@ -90,6 +90,10 @@ private fun publish(context: Context, mode: String) {
         "original" -> builder.addExtras(android.os.Bundle().apply {
             putParcelable("oplus_small_icon", Icon.createWithResource(context, R.drawable.work_bar))
         })
+        "unqualified", "missing" -> builder.addExtras(android.os.Bundle().apply {
+            val id = if (mode == "missing") 0x7fffffff else R.drawable.work_bar
+            putParcelable("oplus_small_icon", Icon.createWithResource("", id))
+        })
         "group" -> builder.setGroup("group").setGroupSummary(true)
         "child" -> builder.setGroup("group")
         "private" -> builder.setVisibility(Notification.VISIBILITY_PRIVATE)

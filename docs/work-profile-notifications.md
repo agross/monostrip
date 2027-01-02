@@ -1,6 +1,8 @@
 # Work profile notifications
 
-[Issue #13](https://github.com/agross/monostrip/issues/13) reports missing Island work icons on ColorOS 17. The unchanged `eligible` count narrows the search to delivery or filtering. Icon loading happens later.
+Install MonoStrip in the personal profile. Unlock both profiles, enable **Show strip**, turn off **Recovered icons only** and leave room for both icons. Keep native icons visible until you confirm that an alerting work notification appears. MonoStrip groups icons by package and profile and hides work icons on the lock screen.
+
+The [Find X10 reporter](https://github.com/agross/monostrip/issues/13#issuecomment-8292788122) saw personal and work icons together on ColorOS 17 with MonoStrip Test, without Shizuku or DUMP. Two work entries used recovered icons and one used its standard icon. The counts do not distinguish a direct load from a retry. The test package also has its own notification grant and may have different policy. The original cause remains unknown.
 
 ## Delivery and policy
 
@@ -10,9 +12,9 @@ AOSP checks listener visibility in [NotificationManagerService](https://android.
 
 [Island’s profile-owner provisioning code](https://github.com/oasisfeng/island/blob/a119021d3bb86a601a95d8229940274fe856922f/engine/src/main/java/com/oasisfeng/island/provisioning/IslandProvisioning.java#L334-L338) explicitly passes `null` to remove this restriction. Verify the installed version and effective policy before attributing the issue to Island. Android also checks [listener type and package filters](https://github.com/aosp-mirror/platform_frameworks_base/blob/android16-release/services/core/java/com/android/server/notification/NotificationManagerService.java#L11969-L11984) when building the [active list](https://github.com/aosp-mirror/platform_frameworks_base/blob/android16-release/services/core/java/com/android/server/notification/NotificationManagerService.java#L5990-L6036).
 
-## Where to check
+## Missing icons
 
-In [Strip.kt](https://github.com/agross/monostrip/blob/b8f192f2ae52c38c0870146961fc775b88ee7525/app/src/main/kotlin/de/therightstuff/monostrip/Strip.kt#L346-L388), compare aggregate counts by profile at three points, without recording notification contents or identifiers.
+The [listener](../app/src/main/kotlin/de/therightstuff/monostrip/Strip.kt) checks delivery and eligibility before loading icons. A resource retry cannot increase the eligible count.
 
 1. If the work entry is absent from `activeNotifications`, check personal notification access and the profile owner’s allowlist.
 2. If present but excluded before `eligible++`, check ranking, silent-icon settings and lock visibility.
@@ -20,7 +22,7 @@ In [Strip.kt](https://github.com/agross/monostrip/blob/b8f192f2ae52c38c087014696
 
 ## Android 15 emulator results
 
-The personal listener received both profiles' notifications. The original loader already displayed work-only bitmaps, standard resources and a simulated ColorOS resource original. The test also exercises the posting-user retry directly through [LauncherApps.getApplicationInfo](https://developer.android.com/reference/android/content/pm/LauncherApps#getApplicationInfo(java.lang.String,%20int,%20android.os.UserHandle)) and [PackageManager.getResourcesForApplication](https://developer.android.com/reference/android/content/pm/PackageManager#getResourcesForApplication(android.content.pm.ApplicationInfo)). Android 15 allowed both lookups. The profile owner could block delivery while the work app still saw its active notification.
+The personal listener received both profiles' notifications. The original loader already displayed work-only bitmaps, standard resources and a simulated ColorOS resource original. For a work resource without a package name, MonoStrip looks up the posting app directly. For a named work resource, it retries a failed normal load through [LauncherApps.getApplicationInfo](https://developer.android.com/reference/android/content/pm/LauncherApps#getApplicationInfo(java.lang.String,%20int,%20android.os.UserHandle)) and [PackageManager.getResourcesForApplication](https://developer.android.com/reference/android/content/pm/PackageManager#getResourcesForApplication(android.content.pm.ApplicationInfo)). Android 15 allowed both lookups. The profile owner could block delivery while the work app still saw its active notification.
 
 ## ColorOS test
 

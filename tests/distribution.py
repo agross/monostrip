@@ -33,6 +33,9 @@ for flavor in (("fdroid",) if diagnostic else ("github", "fdroid")):
             raise SystemExit(f"{flavor}: unexpected manifest state for {item}")
     with ZipFile(apk) as archive:
         dex = b"".join(archive.read(n) for n in archive.namelist() if n.endswith(".dex"))
+        for marker in (b"ProfileCounts", b"Other profiles:", b"failed loads"):
+            if (marker in dex) != diagnostic:
+                raise SystemExit(f"{flavor}: unexpected profile diagnostics for {marker!r}")
         for marker in (b"Check for updates", b"api.github.com", b"Lokhttp3/", b"Lcom/google/gson/"):
             if (marker in dex) != (flavor == "github"):
                 raise SystemExit(f"{flavor}: unexpected updater content for {marker!r}")

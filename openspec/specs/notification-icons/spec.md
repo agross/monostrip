@@ -133,16 +133,28 @@ MonoStrip SHALL use only entries visible to its personal notification listener. 
 - **WHEN** Android delivers eligible personal and work notifications from one package with room for both
 - **THEN** each profile supplies its own icon
 
+#### Scenario: Work resource lookup
+- **WHEN** a work resource icon has no package name
+- **THEN** MonoStrip resolves its ID in the posting application for the posting user
+
+#### Scenario: Named work resource fails to load
+- **WHEN** normal loading of a named work resource returns no drawable or throws a runtime exception
+- **THEN** MonoStrip retries the named package and resource ID for the posting user
+
 #### Scenario: Work-only application
 - **WHEN** a work-only application's original resource cannot be accessed
 - **THEN** MonoStrip can still use its accessible standard icon if fallback is enabled
+
+#### Scenario: Unavailable work original in recovered-only mode
+- **WHEN** a work original cannot be loaded and recovered-only mode is enabled
+- **THEN** the standard icon does not occupy a slot
 
 #### Scenario: Profile restricted
 - **WHEN** policy withholds a notification or the active snapshot loses it
 - **THEN** the next refresh omits it without privileged retrieval
 
 ### Requirement: Isolated diagnostic build
-Pull requests SHALL provide a separately installable MonoStrip Test APK with distinct provider authority, test signing and no updater. Only test builds SHALL show in-memory aggregate profile counts for delivery, eligibility and icon resolution.
+Pull requests SHALL provide a separately installable MonoStrip Test APK with distinct provider authority, test signing and no updater. Release APKs SHALL exclude profile counters and their labels. Only test builds SHALL show in-memory aggregate profile counts for delivery, eligibility and icon resolution.
 
 #### Scenario: Troubleshoot a missing work icon
 - **WHEN** the unlocked test strip refreshes

@@ -1,9 +1,6 @@
 package de.therightstuff.monostrip
 
-import android.os.Process
 import android.service.notification.StatusBarNotification
-
-internal fun StatusBarNotification.otherProfile() = userId != -1 && user != Process.myUserHandle()
 
 /** Test builds only. Retain only callback totals across snapshots. */
 internal class ProfileCounts {
