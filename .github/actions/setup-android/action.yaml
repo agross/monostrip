@@ -1,25 +1,37 @@
-name: Set up Android SDK
-description: Install Android Build Tools on PATH and optionally the SDK platform.
+name: Set up Android
+description: Set up Java and the Android SDK for builds, or install only Build Tools for signing.
 
 inputs:
+  signing-only:
+    description: Skip Java setup, Gradle caching and the SDK platform
+    default: 'false'
   build-tools:
     description: Android Build Tools version
     default: '36.0.0'
   platform:
-    description: Android SDK platform version, or an empty string for signing only
+    description: Android SDK platform version
     default: '37.0'
 
 runs:
   using: composite
   steps:
+    - name: Set up Java
+      if: inputs.signing-only != 'true'
+      uses: actions/setup-java@v6.3.0
+      with:
+        distribution: temurin
+        java-version: '25'
+        cache: gradle
+
     - name: Install Android SDK packages
       shell: bash
       env:
         BUILD_TOOLS: ${{ inputs.build-tools }}
+        SIGNING_ONLY: ${{ inputs.signing-only }}
         PLATFORM: ${{ inputs.platform }}
       run: |
         packages=("build-tools;$BUILD_TOOLS")
-        if [[ -n "$PLATFORM" ]]; then
+        if [[ "$SIGNING_ONLY" != true ]]; then
           packages+=("platforms;android-$PLATFORM")
         fi
         "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "${packages[@]}"

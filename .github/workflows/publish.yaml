@@ -43,7 +43,7 @@ jobs:
 
       - uses: ./.github/actions/setup-android
         with:
-          platform: ''
+          signing-only: true
 
       - name: Sign and verify APKs
         env:
