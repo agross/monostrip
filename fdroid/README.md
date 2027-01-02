@@ -6,7 +6,7 @@ Both APKs have the same application ID, release certificate and version code. Th
 
 ## Build and verify
 
-Use the [Android build environment](../README.md#build). For a tag of the form `0.RUN.0`, set `RUN` to the middle number. For example, to test run 123 locally, use
+Use the [Android build environment](../README.md#build) and add its Build Tools directory to `PATH` so Python can find `aapt2`. For a tag of the form `0.RUN.0`, set `RUN` to the middle number. For example, to test run 123 locally, use
 
 ```sh
 ./gradlew --project-prop ciRunNumber=123 assembleRelease

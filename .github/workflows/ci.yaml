@@ -56,9 +56,8 @@ jobs:
           java-version: '25'
           cache: gradle
 
-      - &setup-android
-        name: Install Android SDK packages
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"'
+      - uses: ./.github/actions/setup-android
+
       - name: Check state models
         run: ./docs/tla/check.sh
 
@@ -69,16 +68,16 @@ jobs:
     steps:
       - *checkout
       - *setup-java
-      - *setup-android
+      - uses: ./.github/actions/setup-android
 
       - name: Build debug and theme APKs, run JVM tests and lint
         run: ./test.sh
 
       - name: Verify debug and theme signatures
         run: |
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/github/debug/app-github-debug.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/fdroid/theme/app-fdroid-theme.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk
+          apksigner verify app/build/outputs/apk/github/debug/app-github-debug.apk
+          apksigner verify app/build/outputs/apk/fdroid/theme/app-fdroid-theme.apk
+          apksigner verify app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk
 
       - name: Build release APKs
         run: ./gradlew --stacktrace --project-prop "ciRunNumber=$GITHUB_RUN_NUMBER" assembleRelease
@@ -110,7 +109,7 @@ jobs:
     steps:
       - *checkout
       - *setup-java
-      - *setup-android
+      - uses: ./.github/actions/setup-android
       - name: Enable hardware acceleration
         run: sudo chown "$(id --user)" /dev/kvm
       - name: Install emulator and Android 15 image

@@ -1,18 +1,16 @@
 """Check both final release APKs after manifest merging and shrinking."""
-import os
 from pathlib import Path
 import subprocess
 from zipfile import ZipFile
 
-aapt = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0/aapt2"
 package = "de.therightstuff.monostrip"
 versions = set()
 for flavor in ("github", "fdroid"):
     apk = Path(f"app/build/outputs/apk/{flavor}/release/app-{flavor}-release-unsigned.apk")
     manifest = subprocess.check_output(
-        [aapt, "dump", "xmltree", apk, "--file", "AndroidManifest.xml"], text=True
+        ["aapt2", "dump", "xmltree", apk, "--file", "AndroidManifest.xml"], text=True
     )
-    version = subprocess.check_output([aapt, "dump", "badging", apk], text=True).splitlines()[0]
+    version = subprocess.check_output(["aapt2", "dump", "badging", apk], text=True).splitlines()[0]
     versions.add(version)
     if not version.startswith(f"package: name='{package}'"):
         raise SystemExit(f"{flavor}: unexpected package")
