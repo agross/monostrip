@@ -255,15 +255,21 @@ class Strip : NotificationListenerService() {
 
     private fun dp(n: Int) = Math.round(n * resources.displayMetrics.density)
 
-    private fun load(icon: Icon?, item: StatusBarNotification): Drawable? {
+    internal inline fun load(
+        icon: Icon?,
+        item: StatusBarNotification,
+        loadNormally: (Icon) -> Drawable? = { it.loadDrawable(this) }
+    ): Drawable? {
         if (icon == null || icon.type == Icon.TYPE_URI || icon.type == Icon.TYPE_URI_ADAPTIVE_BITMAP) return null
-        val drawable = try { icon.loadDrawable(this)?.mutate() } catch (_: RuntimeException) { null }
-        if (drawable != null || icon.type != Icon.TYPE_RESOURCE || !item.otherProfile()) return drawable
-        return profileResource(icon, item)
+        val workResource = icon.type == Icon.TYPE_RESOURCE && item.otherProfile()
+        // An unqualified resource ID belongs to the posting APK. It may also exist in MonoStrip.
+        if (workResource && icon.resPackage.isEmpty()) return profileResource(icon, item)
+        val drawable = try { loadNormally(icon)?.mutate() } catch (_: RuntimeException) { null }
+        return if (drawable == null && workResource) profileResource(icon, item) else drawable
     }
 
     // Some personal contexts cannot resolve an APK installed only for the posting user.
-    internal fun profileResource(icon: Icon, item: StatusBarNotification): Drawable? {
+    private fun profileResource(icon: Icon, item: StatusBarNotification): Drawable? {
         return try {
             val pkg = icon.resPackage.ifEmpty { item.packageName }
             val apps = getSystemService(LauncherApps::class.java) ?: return null

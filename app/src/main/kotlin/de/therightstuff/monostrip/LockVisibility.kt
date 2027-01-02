@@ -8,6 +8,8 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.StatusBarNotification
 
+internal fun StatusBarNotification.otherProfile() = userId != -1 && user != android.os.Process.myUserHandle()
+
 class LockVisibility(val enabled: Boolean, val allowPrivate: Boolean, val allowSilent: Boolean) {
     enum class Result { HIDE, REDACT, SHOW }
 
@@ -38,7 +40,7 @@ class LockVisibility(val enabled: Boolean, val allowPrivate: Boolean, val allowS
 
     fun forItem(item: StatusBarNotification, rank: Ranking?): Result {
         val channel = rank?.channel ?: return Result.HIDE
-        if (item.userId != -1 && android.os.Process.myUserHandle() != item.user) return Result.HIDE
+        if (item.otherProfile()) return Result.HIDE
         return evaluate(item.notification.visibility, rank.lockscreenVisibilityOverride,
             channel.lockscreenVisibility, rank.importance)
     }
