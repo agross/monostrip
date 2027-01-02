@@ -127,7 +127,7 @@ The Oplus window service has a multicast system bar appearance listener. [The re
 
 The GitHub repository is named monostrip. The Android app is MonoStrip, package `de.therightstuff.monostrip`.
 
-- Run `./test.sh` to build the debug and theme APKs, run the [JUnit tests](app/src/test/kotlin/) and check Android lint. The standalone [diagnostic probe](tests/Probe.java) is not part of this build.
+- Run `./test.sh` to build the theme APK, run the [JUnit tests](app/src/test/kotlin/) and check Android lint. The standalone [diagnostic probe](tests/Probe.java) is not part of this build.
 - Run `./tests/theme/check.sh` with one unlocked Android 15+ device or emulator connected. It installs and removes a separate test app to check light and dark modes without changing device preferences. Use `./tests/theme/check.sh --assemble-only` to build the test APK without running instrumentation.
 - Run the [overlay tests](#overlay-tests) on a disposable Android 15 emulator.
 - Use the Node version in `.node-version`, then run `npm ci` and `npm run validate:openspec` to check the [behavior specifications](openspec/specs/).
@@ -151,7 +151,7 @@ Use Python 3.9+, hardware virtualization, and the JDK and SDK described above. I
 ./tests/overlay/check.py arm64-v8a
 ```
 
-Each run creates a fresh Android 15 AOSP virtual device, verifies its name and pins the ADB transport. The runner removes the temporary device on exit, including failure and interruption. It never needs a PIN or an existing installation. The test APKs use separate package IDs ending in `.overlay` and `.publisher`. The runner grants overlay, notification and diagnostic access only inside that emulator.
+Each run creates a fresh Android 15 AOSP virtual device, verifies its name and pins the ADB transport. The runner removes the temporary device on exit, including failure and interruption. It never needs a PIN or an existing installation. The runner installs the F-Droid debug APK alongside MonoStrip Test to catch provider conflicts. The overlay and publisher harnesses use separate package IDs ending in `.overlay` and `.publisher`. The runner grants overlay, notification and diagnostic access only inside that emulator.
 
 Instrumentation checks the attached windows and draws their icon views into memory to verify shape and tint. It tests posting, updates, grouping, ambient suppression, fallback, final removal, manual position, touch delivery to another app, and disabling and restoring the row. The publisher hides and restores the status bar to check visibility, notification changes during full-screen playback and polling lifetime. Both placements rotate through landscape in each direction and back without reposting. The keyguard tests cover screen off, redaction, secret omission, insufficient space, service disconnection and restoration after swipe unlock. The polling tests use the DUMP grant to check the ongoing notification and its stop action. OnePlus icon recovery on real firmware, automatic tint from vendor logs or Shizuku, and biometric unlock still need manual checks.
 

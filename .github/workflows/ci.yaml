@@ -61,14 +61,11 @@ jobs:
       - *checkout
       - uses: ./.github/actions/setup-android
 
-      - name: Build debug and theme APKs, run JVM tests and lint
+      - name: Build the theme APK, run JVM tests and lint
         run: ./test.sh
 
-      - name: Verify debug and theme signatures
-        run: |
-          apksigner verify app/build/outputs/apk/github/debug/app-github-debug.apk
-          apksigner verify app/build/outputs/apk/fdroid/theme/app-fdroid-theme.apk
-          apksigner verify app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk
+      - name: Verify theme APK signature
+        run: apksigner verify app/build/outputs/apk/fdroid/theme/app-fdroid-theme.apk
 
       - name: Build and verify standalone test APK
         if: github.event_name == 'pull_request'
@@ -93,14 +90,6 @@ jobs:
 
       - name: Check release permissions and updater isolation
         run: python3 tests/distribution.py
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: debug-apk
-          path: app/build/outputs/apk/github/debug/app-github-debug.apk
-          if-no-files-found: error
-          overwrite: true
 
       - name: Stage unsigned APKs for signing
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
